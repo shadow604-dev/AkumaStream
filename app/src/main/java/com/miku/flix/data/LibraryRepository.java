@@ -622,4 +622,112 @@ public class LibraryRepository extends SQLiteOpenHelper {
         wp.dirtySync = c.getInt(10) == 1;
         return wp;
     }
+
+    public synchronized String exportBackupJson() throws Exception {
+        org.json.JSONObject root = new org.json.JSONObject();
+        root.put("app", "AkumaStream");
+        root.put("version", 1);
+        root.put("exported_at", System.currentTimeMillis());
+
+        org.json.JSONObject prefsObj = new org.json.JSONObject();
+        prefsObj.put("preferred_lang", getPreferredLanguage());
+        prefsObj.put("preferred_quality", getPreferredQualityHeight());
+        prefsObj.put("auto_play_next", isAutoPlayNext());
+        prefsObj.put("auto_skip_intro", isAutoSkipIntro());
+        root.put("prefs", prefsObj);
+
+        org.json.JSONArray wlArr = new org.json.JSONArray();
+        for (Models.AnimeItem w : getWatchlist()) {
+            org.json.JSONObject wo = new org.json.JSONObject();
+            wo.put("slug", w.slug);
+            wo.put("title", w.title);
+            wo.put("cover_url", w.coverUrl);
+            wo.put("synopsis", w.synopsis);
+            wo.put("source_url", w.sourceUrl);
+            wo.put("added_at", w.addedAt);
+            wlArr.put(wo);
+        }
+        root.put("watchlist", wlArr);
+
+        org.json.JSONArray wpArr = new org.json.JSONArray();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery(
+                "SELECT progress_key, anime_slug, anime_title, thumbnail, season_num, episode_num, language, position_ms, duration_ms, updated_at, dirty_sync FROM watch_progress",
+                null
+        );
+        while (c.moveToNext()) {
+            Models.WatchProgress wp = readProgressCursor(c);
+            org.json.JSONObject po = new org.json.JSONObject();
+            po.put("progress_key", wp.progressKey);
+            po.put("anime_slug", wp.animeSlug);
+            po.put("anime_title", wp.animeTitle);
+            po.put("thumbnail", wp.thumbnail);
+            po.put("season_num", wp.seasonNum);
+            po.put("episode_num", wp.episodeNum);
+            po.put("language", wp.language);
+            po.put("position_ms", wp.positionMs);
+            po.put("duration_ms", wp.durationMs);
+            po.put("updated_at", wp.updatedAtSec);
+            wpArr.put(po);
+        }
+        c.close();
+        root.put("watch_progress", wpArr);
+        return root.toString(2);
+    }
+
+    public synchronized int[] importBackupJson(String rawJson) throws Exception {
+        org.json.JSONObject root = new org.json.JSONObject(rawJson);
+        org.json.JSONObject prefsObj = root.optJSONObject("prefs");
+        if (prefsObj != null) {
+            if (prefsObj.has("preferred_lang")) setPreferredLanguage(prefsObj.optString("preferred_lang", "vostfr"));
+            if (prefsObj.has("preferred_quality")) setPreferredQualityHeight(prefsObj.optInt("preferred_quality", 1080));
+            if (prefsObj.has("auto_play_next")) setAutoPlayNext(prefsObj.optBoolean("auto_play_next", true));
+            if (prefsObj.has("auto_skip_intro")) setAutoSkipIntro(prefsObj.optBoolean("auto_skip_intro", false));
+        }
+
+        int wlCount = 0;
+        org.json.JSONArray wlArr = root.optJSONArray("watchlist");
+        if (wlArr != null) {
+            SQLiteDatabase db = getWritableDatabase();
+            for (int i = 0; i < wlArr.length(); i++) {
+                org.json.JSONObject wo = wlArr.optJSONObject(i);
+                if (wo == null) continue;
+                String slug = wo.optString("slug", "").trim();
+                if (slug.isEmpty()) continue;
+                ContentValues cv = new ContentValues();
+                cv.put("slug", slug);
+                cv.put("title", wo.optString("title", slug));
+                cv.put("cover_url", wo.optString("cover_url", ""));
+                cv.put("synopsis", wo.optString("synopsis", ""));
+                cv.put("source_url", wo.optString("source_url", ""));
+                cv.put("added_at", wo.optLong("added_at", System.currentTimeMillis()));
+                db.insertWithOnConflict("watchlist", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                wlCount++;
+            }
+        }
+
+        int wpCount = 0;
+        org.json.JSONArray wpArr = root.optJSONArray("watch_progress");
+        if (wpArr != null) {
+            for (int i = 0; i < wpArr.length(); i++) {
+                org.json.JSONObject po = wpArr.optJSONObject(i);
+                if (po == null) continue;
+                Models.WatchProgress wp = new Models.WatchProgress();
+                wp.progressKey = po.optString("progress_key", "");
+                wp.animeSlug = po.optString("anime_slug", "");
+                if (wp.progressKey.isEmpty() || wp.animeSlug.isEmpty()) continue;
+                wp.animeTitle = po.optString("anime_title", wp.animeSlug);
+                wp.thumbnail = po.optString("thumbnail", "");
+                wp.seasonNum = po.optInt("season_num", 1);
+                wp.episodeNum = po.optInt("episode_num", 1);
+                wp.language = po.optString("language", "vostfr");
+                wp.positionMs = po.optLong("position_ms", 0);
+                wp.durationMs = po.optLong("duration_ms", 0);
+                wp.updatedAtSec = po.optDouble("updated_at", System.currentTimeMillis() / 1000.0);
+                saveWatchProgress(wp, true);
+                wpCount++;
+            }
+        }
+        return new int[]{wlCount, wpCount};
+    }
 }

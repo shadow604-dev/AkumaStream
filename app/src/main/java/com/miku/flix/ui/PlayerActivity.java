@@ -1,5 +1,7 @@
 package com.miku.flix.ui;
 
+import android.content.Context;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -7,6 +9,7 @@ import android.os.Looper;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -54,6 +57,12 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView tvSeekLeft;
     private TextView tvSeekRight;
     private TextView btnSkip;
+    private TextView btnNextFloating;
+    private TextView tvGestureFeedback;
+    private AudioManager audioManager;
+    private float swipeBrightness = -1f;
+    private float swipeVolumeRatio = -1f;
+    private Models.EpisodeItem nextReadyEpisode;
     private boolean isDraggingSeek = false;
     private boolean controlsVisible = true;
     private List<AniSkipHelper.SkipInterval> skipIntervals = new ArrayList<>();
@@ -104,8 +113,17 @@ public class PlayerActivity extends AppCompatActivity {
         tvSeekLeft = findViewById(R.id.tv_seek_left);
         tvSeekRight = findViewById(R.id.tv_seek_right);
         btnSkip = findViewById(R.id.btn_player_skip);
+        btnNextFloating = findViewById(R.id.btn_player_next_floating);
+        tvGestureFeedback = findViewById(R.id.tv_gesture_feedback);
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         if (btnSkip != null) {
             btnSkip.setBackground(UiStyles.roundedBg(this, android.graphics.Color.parseColor("#DD1D4ED8"), android.graphics.Color.parseColor("#60A5FA"), 14));
+        }
+        if (btnNextFloating != null) {
+            btnNextFloating.setBackground(UiStyles.roundedBg(this, android.graphics.Color.parseColor("#E62563EB"), android.graphics.Color.parseColor("#93C5FD"), 14));
+        }
+        if (tvGestureFeedback != null) {
+            tvGestureFeedback.setBackground(UiStyles.roundedBg(this, android.graphics.Color.parseColor("#CC05070B"), android.graphics.Color.parseColor("#1E293B"), 14));
         }
         TextView btnBack = findViewById(R.id.btn_player_back);
 
@@ -182,6 +200,33 @@ public class PlayerActivity extends AppCompatActivity {
         GestureDetector gestureDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent e) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                swipeBrightness = lp.screenBrightness >= 0f ? lp.screenBrightness : 0.5f;
+                if (audioManager != null) {
+                    int maxV = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                    swipeVolumeRatio = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) maxV;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY) {
+                if (e1 == null || e2 == null || playerView.getHeight() <= 0 || playerView.getWidth() <= 0) return false;
+                if (Math.abs(distanceY) < Math.abs(distanceX)) return false;
+                float delta = distanceY / (playerView.getHeight() * 0.65f);
+                boolean isLeft = e1.getX() < (playerView.getWidth() / 2f);
+                if (isLeft) {
+                    swipeBrightness = Math.max(0.05f, Math.min(1.0f, swipeBrightness + delta));
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = swipeBrightness;
+                    getWindow().setAttributes(lp);
+                    showGestureLabel("☀️ Luminosité : " + Math.round(swipeBrightness * 100f) + "%");
+                } else if (audioManager != null) {
+                    int maxV = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                    swipeVolumeRatio = Math.max(0f, Math.min(1.0f, swipeVolumeRatio + delta));
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(swipeVolumeRatio * maxV), 0);
+                    showGestureLabel("🔊 Volume : " + Math.round(swipeVolumeRatio * 100f) + "%");
+                }
                 return true;
             }
 
@@ -210,7 +255,13 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
 
-        playerView.setOnTouchListener((v, event) -> gestureDetector.onTouchEvent(event));
+        playerView.setOnTouchListener((v, event) -> {
+            boolean handled = gestureDetector.onTouchEvent(event);
+            if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                hideGestureLabelDelayed();
+            }
+            return handled;
+        });
         setControlsVisible(true);
 
         String epId = getIntent().getStringExtra("episode_id");
@@ -264,6 +315,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         updatePlayPauseIcon();
         updateSkipButtonUi(pos, dur);
+        updateNextFloatingButtonUi(pos, dur);
     }
 
     private void updateSkipButtonUi(long pos, long dur) {
@@ -307,6 +359,38 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
         btnSkip.setVisibility(View.GONE);
+    }
+
+    private void updateNextFloatingButtonUi(long pos, long dur) {
+        if (btnNextFloating == null || player == null) return;
+        if (nextReadyEpisode != null && dur > 60_000L && (dur - pos) <= 30_000L) {
+            btnNextFloating.setText("⏭️ Épisode " + nextReadyEpisode.episodeNum + " ➡️");
+            btnNextFloating.setVisibility(View.VISIBLE);
+            btnNextFloating.setOnClickListener(v -> {
+                persistCurrentProgress(true);
+                initPlayerAndLoad(nextReadyEpisode, 0L);
+            });
+        } else {
+            btnNextFloating.setVisibility(View.GONE);
+        }
+    }
+
+    private void showGestureLabel(String text) {
+        if (tvGestureFeedback == null) return;
+        tvGestureFeedback.animate().cancel();
+        tvGestureFeedback.setAlpha(1f);
+        tvGestureFeedback.setText(text);
+        tvGestureFeedback.setVisibility(View.VISIBLE);
+    }
+
+    private void hideGestureLabelDelayed() {
+        if (tvGestureFeedback == null || tvGestureFeedback.getVisibility() != View.VISIBLE) return;
+        tvGestureFeedback.animate()
+                .alpha(0f)
+                .setStartDelay(550L)
+                .setDuration(250L)
+                .withEndAction(() -> tvGestureFeedback.setVisibility(View.GONE))
+                .start();
     }
 
     private void showSeekFeedback(TextView view) {
@@ -355,6 +439,7 @@ public class PlayerActivity extends AppCompatActivity {
             }, "AniSkipFetch").start();
         }
         LibraryRepository repo = LibraryRepository.get(this);
+        this.nextReadyEpisode = repo.findNextReadyEpisode(ep.animeSlug, ep.seasonNum, ep.episodeNum, ep.language);
 
         if (player == null) {
             DefaultExtractorsFactory extractorsFactory = new DefaultExtractorsFactory()

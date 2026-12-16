@@ -31,6 +31,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -110,6 +112,40 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSettingsVersion;
     private TextView tvSettingsStorage;
     private RadioGroup rgSettingsQuality;
+
+    private final ActivityResultLauncher<String> exportBackupLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
+                if (uri == null) return;
+                try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os != null) {
+                        String json = LibraryRepository.get(this).exportBackupJson();
+                        os.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        Toast.makeText(this, "✅ Sauvegarde exportée avec succès !", Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(this, "❌ Erreur export : " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+
+    private final ActivityResultLauncher<String[]> importBackupLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null) return;
+                try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
+                    if (is != null) {
+                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+                        int[] counts = LibraryRepository.get(this).importBackupJson(baos.toString("UTF-8"));
+                        refreshLibraryUi();
+                        refreshSearchStars();
+                        refreshSettingsStats();
+                        Toast.makeText(this, "✅ Importé : " + counts[0] + " animé(s) Watchlist & " + counts[1] + " progression(s) !", Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(this, "❌ Erreur import : " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
 
     private final BroadcastReceiver dlReceiver = new BroadcastReceiver() {
         @Override
@@ -1113,6 +1149,52 @@ public class MainActivity extends AppCompatActivity {
         btnWizard.setOnClickListener(v -> OnboardingDialog.show(this, this::refreshSettingsStats));
         cardWizard.addView(btnWizard, wLp);
         content.addView(cardWizard);
+
+        // Carte Sauvegarde JSON (Watchlist + Épisodes vus)
+        LinearLayout cardBackup = makeSettingsCard();
+        TextView bkHead = new TextView(this);
+        bkHead.setText("💾 Sauvegarde (Watchlist & Épisodes vus)");
+        bkHead.setTextColor(UiStyles.COLOR_TEXT);
+        bkHead.setTextSize(15f);
+        bkHead.setTypeface(Typeface.DEFAULT_BOLD);
+        cardBackup.addView(bkHead);
+
+        TextView bkDesc = new TextView(this);
+        bkDesc.setText("Exporte ou restaure ta Watchlist, tes épisodes marqués « Vu » et tes préférences dans un fichier .json.");
+        bkDesc.setTextColor(UiStyles.COLOR_MUTED);
+        bkDesc.setTextSize(12.5f);
+        bkDesc.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 10));
+        cardBackup.addView(bkDesc);
+
+        LinearLayout bkRow = new LinearLayout(this);
+        bkRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        TextView btnExport = new TextView(this);
+        btnExport.setText("📤 Exporter (.json)");
+        btnExport.setTextColor(Color.WHITE);
+        btnExport.setTextSize(13f);
+        btnExport.setTypeface(Typeface.DEFAULT_BOLD);
+        btnExport.setGravity(Gravity.CENTER);
+        btnExport.setPadding(UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 10));
+        btnExport.setBackground(UiStyles.gradientButtonBg(this, UiStyles.COLOR_PURPLE, UiStyles.COLOR_PINK, 10));
+        btnExport.setOnClickListener(v -> exportBackupLauncher.launch("akumastream_backup.json"));
+        LinearLayout.LayoutParams exLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        exLp.setMarginEnd(UiStyles.dp(this, 8));
+        bkRow.addView(btnExport, exLp);
+
+        TextView btnImport = new TextView(this);
+        btnImport.setText("📥 Importer (.json)");
+        btnImport.setTextColor(UiStyles.COLOR_TEXT);
+        btnImport.setTextSize(13f);
+        btnImport.setTypeface(Typeface.DEFAULT_BOLD);
+        btnImport.setGravity(Gravity.CENTER);
+        btnImport.setPadding(UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 10));
+        btnImport.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
+        btnImport.setOnClickListener(v -> importBackupLauncher.launch(new String[]{"application/json", "*/*"}));
+        bkRow.addView(btnImport, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        cardBackup.addView(bkRow);
+        content.addView(cardBackup);
 
         // Carte 5 : Session Cloudflare (Anime-Sama / VoirAnime)
         LinearLayout cardCf = makeSettingsCard();
