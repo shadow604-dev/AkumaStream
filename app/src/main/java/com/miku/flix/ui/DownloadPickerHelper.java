@@ -567,8 +567,6 @@ public class DownloadPickerHelper {
                     for (int ep : savedSet) {
                         if (ep >= 1 && ep <= currentMaxEp[0]) selectedEpisodes.add(ep);
                     }
-                } else {
-                    for (int i = 1; i <= currentMaxEp[0]; i++) selectedEpisodes.add(i);
                 }
             }
             rebuildEpisodeGrid.run();
@@ -637,7 +635,11 @@ public class DownloadPickerHelper {
                 currentMaxEp[0] = newMax;
                 if (!customizedSeasons.contains(selIdx)) {
                     selectedEpisodes.clear();
-                    for (int i = 1; i <= newMax; i++) selectedEpisodes.add(i);
+                } else {
+                    java.util.Iterator<Integer> it = selectedEpisodes.iterator();
+                    while (it.hasNext()) {
+                        if (it.next() > newMax) it.remove();
+                    }
                 }
                 rebuildEpisodeGrid.run();
             }
