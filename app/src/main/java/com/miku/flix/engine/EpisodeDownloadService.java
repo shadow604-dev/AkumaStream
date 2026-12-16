@@ -237,6 +237,7 @@ public class EpisodeDownloadService extends Service {
         payload.put("language", ep.language != null ? ep.language : "vostfr");
         payload.put("franime_id", ep.franimeId);
         payload.put("source_url", ep.sourcePageUrl != null ? ep.sourcePageUrl : "");
+        payload.put("quality", repo.getPreferredQualityHeight() <= 720 ? "720p" : "1080p");
 
         okhttp3.RequestBody body = okhttp3.RequestBody.create(
                 payload.toString(),
