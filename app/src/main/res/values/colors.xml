@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_dark">#05070B</color>
+    <color name="bg_card">#0D1320</color>
+    <color name="bg_elevated">#141D30</color>
+    <color name="border_dark">#1E2B45</color>
+    <color name="accent_purple">#1D4ED8</color>
+    <color name="accent_pink">#2563EB</color>
+    <color name="accent_red">#1E3A8A</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#94A3B8</color>
+</resources>

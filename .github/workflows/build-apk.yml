@@ -1,0 +1,67 @@
+name: Build AkumaStream Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Restore persistent APK signing keystore
+        env:
+          AKUMASTREAM_KEYSTORE_B64: ${{ secrets.AKUMASTREAM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$AKUMASTREAM_KEYSTORE_B64" ]; then
+            echo "$AKUMASTREAM_KEYSTORE_B64" | base64 -d > app/mikuflix-signing.p12
+          fi
+
+      - name: Compute version number
+        id: ver
+        run: |
+          VNUM=$((54 + ${{ github.run_number }}))
+          echo "vcode=$VNUM" >> $GITHUB_OUTPUT
+          echo "vname=1.$VNUM" >> $GITHUB_OUTPUT
+
+      - name: Build AkumaStream APK
+        run: gradle assembleDebug --no-daemon -PappVersionCode=${{ steps.ver.outputs.vcode }} -PappVersionName=${{ steps.ver.outputs.vname }}
+
+      - name: Prepare APK and version metadata
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk AkumaStream.apk
+          echo '{"version_code": ${{ steps.ver.outputs.vcode }}, "version_name": "${{ steps.ver.outputs.vname }}"}' > mikuflix-version.json
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AkumaStream-APK
+          path: AkumaStream.apk
+
+      - name: Publish Rolling Release (mikuflix-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mikuflix-latest
+          name: AkumaStream Android APK (v${{ steps.ver.outputs.vname }})
+          body: "Application Android AkumaStream compilée automatiquement (Build #${{ steps.ver.outputs.vname }})."
+          files: |
+            AkumaStream.apk
+            mikuflix-version.json
