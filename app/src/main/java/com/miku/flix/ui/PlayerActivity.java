@@ -29,10 +29,14 @@ import androidx.media3.ui.PlayerView;
 import com.miku.flix.R;
 import com.miku.flix.data.LibraryRepository;
 import com.miku.flix.data.Models;
+import com.miku.flix.engine.AniSkipHelper;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class PlayerActivity extends AppCompatActivity {
 
@@ -49,8 +53,12 @@ public class PlayerActivity extends AppCompatActivity {
     private SeekBar seekBar;
     private TextView tvSeekLeft;
     private TextView tvSeekRight;
+    private TextView btnSkip;
     private boolean isDraggingSeek = false;
     private boolean controlsVisible = true;
+    private List<AniSkipHelper.SkipInterval> skipIntervals = new ArrayList<>();
+    private final Set<String> autoSkippedTypes = new HashSet<>();
+    private boolean fallbackSkipped = false;
 
     private Models.EpisodeItem currentEpisode;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -95,6 +103,10 @@ public class PlayerActivity extends AppCompatActivity {
         seekBar = findViewById(R.id.seek_player_progress);
         tvSeekLeft = findViewById(R.id.tv_seek_left);
         tvSeekRight = findViewById(R.id.tv_seek_right);
+        btnSkip = findViewById(R.id.btn_player_skip);
+        if (btnSkip != null) {
+            btnSkip.setBackground(UiStyles.roundedBg(this, android.graphics.Color.parseColor("#DD1D4ED8"), android.graphics.Color.parseColor("#60A5FA"), 14));
+        }
         TextView btnBack = findViewById(R.id.btn_player_back);
 
         btnBack.setOnClickListener(v -> {
@@ -251,6 +263,50 @@ public class PlayerActivity extends AppCompatActivity {
             seekBar.setProgress((int) Math.min(1000L, (pos * 1000L) / dur));
         }
         updatePlayPauseIcon();
+        updateSkipButtonUi(pos, dur);
+    }
+
+    private void updateSkipButtonUi(long pos, long dur) {
+        if (btnSkip == null || player == null) return;
+        AniSkipHelper.SkipInterval active = null;
+        for (AniSkipHelper.SkipInterval si : skipIntervals) {
+            if (pos >= si.startMs && pos < si.endMs - 1500L) {
+                active = si;
+                break;
+            }
+        }
+        if (active != null) {
+            final AniSkipHelper.SkipInterval targetSi = active;
+            boolean isAutoType = "op".equalsIgnoreCase(targetSi.skipType)
+                    || "mixed-op".equalsIgnoreCase(targetSi.skipType)
+                    || "recap".equalsIgnoreCase(targetSi.skipType);
+            if (isAutoType && LibraryRepository.get(this).isAutoSkipIntro() && !autoSkippedTypes.contains(targetSi.skipType)) {
+                autoSkippedTypes.add(targetSi.skipType);
+                player.seekTo(targetSi.endMs);
+                btnSkip.setVisibility(View.GONE);
+                Toast.makeText(this, targetSi.getButtonLabel() + " (Auto)", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            btnSkip.setText(targetSi.getButtonLabel());
+            btnSkip.setVisibility(View.VISIBLE);
+            btnSkip.setOnClickListener(v -> {
+                autoSkippedTypes.add(targetSi.skipType);
+                player.seekTo(targetSi.endMs);
+                btnSkip.setVisibility(View.GONE);
+            });
+            return;
+        }
+        if (skipIntervals.isEmpty() && !fallbackSkipped && controlsVisible && pos >= 5000L && pos <= 150_000L && (dur == 0 || dur > 180_000L)) {
+            btnSkip.setText("⏩ +85s (Intro)");
+            btnSkip.setVisibility(View.VISIBLE);
+            btnSkip.setOnClickListener(v -> {
+                fallbackSkipped = true;
+                player.seekTo(pos + 85_000L);
+                btnSkip.setVisibility(View.GONE);
+            });
+            return;
+        }
+        btnSkip.setVisibility(View.GONE);
     }
 
     private void showSeekFeedback(TextView view) {
@@ -282,6 +338,22 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void initPlayerAndLoad(Models.EpisodeItem ep, long explicitSeekMs) {
         this.currentEpisode = ep;
+        this.autoSkippedTypes.clear();
+        this.fallbackSkipped = false;
+        this.skipIntervals = AniSkipHelper.getCachedSkips(this, ep.animeSlug, ep.seasonNum, ep.episodeNum);
+        if (this.skipIntervals.isEmpty()) {
+            new Thread(() -> {
+                List<AniSkipHelper.SkipInterval> fetched = AniSkipHelper.fetchAndCacheSkips(
+                        getApplicationContext(), ep.animeTitle, ep.animeSlug, ep.seasonNum, ep.episodeNum);
+                if (!fetched.isEmpty()) {
+                    handler.post(() -> {
+                        if (currentEpisode != null && currentEpisode.id.equals(ep.id)) {
+                            this.skipIntervals = fetched;
+                        }
+                    });
+                }
+            }, "AniSkipFetch").start();
+        }
         LibraryRepository repo = LibraryRepository.get(this);
 
         if (player == null) {

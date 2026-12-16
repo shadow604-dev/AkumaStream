@@ -206,6 +206,11 @@ public class EpisodeDownloadService extends Service {
             long totalSize = computeEpisodeDiskBytes(finalFile);
             repo.updateEpisodeProgress(ep.id, "READY", 100, finalFile.getAbsolutePath(), totalSize, null);
             broadcastUpdate();
+            final String titleCopy = ep.animeTitle;
+            final String slugCopy = ep.animeSlug;
+            final int sCopy = ep.seasonNum;
+            final int eCopy = ep.episodeNum;
+            new Thread(() -> AniSkipHelper.fetchAndCacheSkips(getApplicationContext(), titleCopy, slugCopy, sCopy, eCopy), "AniSkipPrefetch").start();
         } catch (DownloadCancelledException cancelled) {
             MikuLog.log(this, "DL", "Download cancelled & cleaned: " + ep.id);
             broadcastUpdate();

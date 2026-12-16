@@ -243,4 +243,21 @@
         android:textSize="18sp"
         android:textStyle="bold"
         android:visibility="gone" />
+    <TextView
+        android:id="@+id/btn_player_skip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="22dp"
+        android:layout_marginBottom="74dp"
+        android:background="#D91D4ED8"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp"
+        android:text="⏩ Passer l'Opening"
+        android:textColor="#FFFFFF"
+        android:textSize="13.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </FrameLayout>

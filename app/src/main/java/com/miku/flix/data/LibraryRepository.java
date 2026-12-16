@@ -138,6 +138,14 @@ public class LibraryRepository extends SQLiteOpenHelper {
         prefs().edit().putBoolean("auto_play_next", enabled).apply();
     }
 
+    public boolean isAutoSkipIntro() {
+        return prefs().getBoolean("auto_skip_intro", false);
+    }
+
+    public void setAutoSkipIntro(boolean enabled) {
+        prefs().edit().putBoolean("auto_skip_intro", enabled).apply();
+    }
+
     public boolean isDefaultZoomFullscreen() {
         return prefs().getBoolean("default_zoom_fullscreen", true);
     }

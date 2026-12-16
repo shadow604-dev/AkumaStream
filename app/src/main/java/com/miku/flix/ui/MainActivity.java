@@ -1065,6 +1065,33 @@ public class MainActivity extends AppCompatActivity {
         cardQuality.addView(rgSettingsQuality);
         content.addView(cardQuality);
 
+        // Carte 4 : Skip Opening & Récap (AniSkip)
+        LinearLayout cardSkip = makeSettingsCard();
+        TextView skHead = new TextView(this);
+        skHead.setText("⏩ Opening, Ending & Récap (Hors-ligne)");
+        skHead.setTextColor(UiStyles.COLOR_TEXT);
+        skHead.setTextSize(15f);
+        skHead.setTypeface(Typeface.DEFAULT_BOLD);
+        cardSkip.addView(skHead);
+
+        TextView skDesc = new TextView(this);
+        skDesc.setText("Détecte automatiquement les Openings, Endings et Récaps via AniSkip et les sauvegarde pour le mode hors-ligne.");
+        skDesc.setTextColor(UiStyles.COLOR_MUTED);
+        skDesc.setTextSize(12.5f);
+        skDesc.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 8));
+        cardSkip.addView(skDesc);
+
+        android.widget.CheckBox cbAutoSkip = new android.widget.CheckBox(this);
+        cbAutoSkip.setText("Passer automatiquement l'Opening et le Récap");
+        cbAutoSkip.setTextColor(UiStyles.COLOR_TEXT);
+        cbAutoSkip.setChecked(repo.isAutoSkipIntro());
+        cbAutoSkip.setOnCheckedChangeListener((btn, checked) -> {
+            repo.setAutoSkipIntro(checked);
+            Toast.makeText(this, checked ? "⏩ Auto-Skip activé" : "Bouton manuel Passer affiché", Toast.LENGTH_SHORT).show();
+        });
+        cardSkip.addView(cbAutoSkip);
+        content.addView(cardSkip);
+
         // Bouton Assistant de configuration
         LinearLayout cardWizard = makeSettingsCard();
         TextView wHead = new TextView(this);
