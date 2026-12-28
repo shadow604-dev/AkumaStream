@@ -36,10 +36,10 @@ public class MikuLog {
     public static void log(Context ctx, String tag, String msg) {
         String ts = new SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(new Date());
         String line = "[" + ts + "] [" + tag + "] " + msg;
-        Log.d("MikuFlix-" + tag, msg);
+        Log.i("MikuFlix-" + tag, msg);
         synchronized (RECENT) {
             RECENT.add(line);
-            if (RECENT.size() > 150) RECENT.remove(0);
+            if (RECENT.size() > 2000) RECENT.remove(0);
             PENDING.add(line);
         }
         if (ctx != null) {
