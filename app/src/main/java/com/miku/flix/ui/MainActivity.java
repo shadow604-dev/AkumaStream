@@ -1279,7 +1279,7 @@ public class MainActivity extends AppCompatActivity {
             int p = UiStyles.dp(this, 14);
             tv.setPadding(p, p, p, p);
             sv.addView(tv);
-            new AlertDialog.Builder(this)
+            new android.app.AlertDialog.Builder(this)
                     .setTitle("Logs récents (MikuLog)")
                     .setView(sv)
                     .setNegativeButton("Fermer", null)
