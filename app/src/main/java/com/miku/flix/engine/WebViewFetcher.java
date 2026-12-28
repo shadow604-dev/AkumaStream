@@ -162,6 +162,11 @@ public class WebViewFetcher {
                 final AtomicReference<String> discoveredEmbed = new AtomicReference<>(null);
                 wv.setWebViewClient(new WebViewClient() {
                     @Override
+                    public void onPageFinished(WebView view, String loadedUrl) {
+                        MikuLog.log(ctx, "WV-SNIFF", "PAGE " + loadedUrl);
+                    }
+
+                    @Override
                     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                         if (!done.get() && request != null && request.getUrl() != null) {
                             String u = request.getUrl().toString();
@@ -170,7 +175,7 @@ public class WebViewFetcher {
                                 streamRef.set(u);
                                 done.set(true);
                                 latch.countDown();
-                            } else if (u.contains("sibnet.ru/shell") || u.contains("ansembed") || u.contains("sendvid") || u.contains("vidmoly")) {
+                            } else if (isKnownEmbedHost(u)) {
                                 MikuLog.log(ctx, "WV-SNIFF", "EMBED " + u);
                                 discoveredEmbed.compareAndSet(null, u);
                             }
@@ -187,12 +192,17 @@ public class WebViewFetcher {
                         if (done.get()) return;
                         ticks++;
                         wv.evaluateJavascript(
-                                "(function(){try{var v=document.querySelector('video');if(v&&(v.currentSrc||v.src))return v.currentSrc||v.src;var s=document.querySelector('video source');if(s&&s.src)return s.src;var ifr=document.querySelector('iframe');if(ifr&&ifr.src&&ifr.src.indexOf('http')===0)return 'EMBED:'+ifr.src;var b=document.querySelector('.vjs-big-play-button,.plyr__control--overlaid,.jw-icon-display,button[aria-label*=Play],video');if(b)b.click();}catch(e){}return '';})()",
+                                "(function(){try{var t=(document.title||'');var v=document.querySelector('video');if(v&&(v.currentSrc||v.src))return v.currentSrc||v.src;var s=document.querySelector('video source');if(s&&s.src)return s.src;var ifrs=document.querySelectorAll('iframe');for(var i=0;i<ifrs.length;i++){var src=ifrs[i].src||'';if(src.indexOf('http')===0&&src.indexOf('/pub/')===-1&&src.indexOf('doubleclick')===-1&&src.indexOf('google')===-1)return 'EMBED:'+src;}var b=document.querySelector('.vjs-big-play-button,.plyr__control--overlaid,.jw-icon-display,button[aria-label*=Play],video');if(b)b.click();if(t.toLowerCase().indexOf('just a moment')!==-1)return 'CF_WAIT';return 'TITLE:'+t;}catch(e){}return '';})()",
                                 val -> {
                                     if (done.get()) return;
                                     if (val != null) {
                                         String clean = val.replace("\"", "").trim();
-                                        if (clean.startsWith("EMBED:") && clean.length() > 10) {
+                                        if ("CF_WAIT".equals(clean)) {
+                                            if (ticks == 1 || ticks == 5) {
+                                                MikuLog.log(ctx, "WV-SNIFF", "CF_WAIT tick=" + ticks + " url=" + embedUrl);
+                                            }
+                                        } else if (clean.startsWith("EMBED:") && clean.length() > 10) {
+                                            MikuLog.log(ctx, "WV-SNIFF", "DOM-EMBED " + clean.substring(6));
                                             discoveredEmbed.compareAndSet(null, clean.substring(6));
                                         } else if (clean.startsWith("http") && isPlayableVideoUrl(clean)) {
                                             MikuLog.log(ctx, "WV-SNIFF", "DOM-HIT " + clean);
@@ -200,6 +210,8 @@ public class WebViewFetcher {
                                             done.set(true);
                                             latch.countDown();
                                             return;
+                                        } else if (ticks == 2 && clean.startsWith("TITLE:")) {
+                                            MikuLog.log(ctx, "WV-SNIFF", clean);
                                         }
                                     }
                                     if (ticks < timeoutSec) {
@@ -222,13 +234,14 @@ public class WebViewFetcher {
                 wv.loadUrl(embedUrl, headers);
                 MAIN.postDelayed(pollVideo, 1500);
             } catch (Exception e) {
+                MikuLog.log(ctx, "WV-SNIFF", "ERR " + e.getMessage());
                 done.set(true);
                 latch.countDown();
             }
         });
 
         try {
-            latch.await(timeoutSec + 2L, TimeUnit.SECONDS);
+            latch.await(timeoutSec + 4L, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {
         }
 
@@ -246,12 +259,21 @@ public class WebViewFetcher {
         return streamRef.get();
     }
 
+    private static boolean isKnownEmbedHost(String u) {
+        if (u == null) return false;
+        String low = u.toLowerCase(Locale.ROOT);
+        return low.contains("sibnet.ru/shell") || low.contains("ansembed")
+                || low.contains("sendvid") || low.contains("vidmoly")
+                || low.contains("uqload") || low.contains("filemoon")
+                || low.contains("streamtape") || low.contains("lulustream");
+    }
+
     private static boolean isPlayableVideoUrl(String u) {
         if (u == null || !u.startsWith("http")) return false;
         String low = u.toLowerCase(Locale.ROOT);
         if (low.contains("trailer") || low.endsWith(".jpg") || low.endsWith(".png") || low.endsWith(".webp") || low.endsWith(".js") || low.endsWith(".css")) {
             return false;
         }
-        return low.contains(".m3u8") || (low.contains(".mp4") && !low.contains(".mp4.ts"));
+        return low.contains(".m3u8") || (low.contains(".mp4") && !low.contains(".mp4.ts")) || low.contains("mime=video") || low.contains("videoplayback");
     }
 }
