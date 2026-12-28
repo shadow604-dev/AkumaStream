@@ -314,6 +314,17 @@ public class AnimeSearchEngine {
         List<Models.SearchResult> combined = new ArrayList<>(exactOrPrefix);
         combined.addAll(partial);
 
+        // Complément en direct via Anime-Sama pour les séries/animés absents de FRAnime
+        if (q.length() >= 2 && ("ALL".equalsIgnoreCase(fm) || "VF".equalsIgnoreCase(fm) || "VOSTFR".equalsIgnoreCase(fm))) {
+            List<Models.SearchResult> asOnline = searchAnimeSamaOnline(ctx, q, 12);
+            for (Models.SearchResult a : asOnline) {
+                if (!seen.containsKey(a.slug)) {
+                    seen.put(a.slug, true);
+                    combined.add(a);
+                }
+            }
+        }
+
         // Complément en direct via AniList GraphQL pour les animés très récents hors catalogue
         if (combined.size() < 12) {
             List<Models.SearchResult> online = searchAniListOnline(q, 10);
@@ -366,6 +377,54 @@ public class AnimeSearchEngine {
             }
         }
         return null;
+    }
+
+    private static List<Models.SearchResult> searchAnimeSamaOnline(Context ctx, String query, int limit) {
+        List<Models.SearchResult> out = new ArrayList<>();
+        try {
+            String searchUrl = "https://anime-sama.tv/catalogue/?search=" + android.net.Uri.encode(query);
+            Request req = new Request.Builder()
+                    .url(searchUrl)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                    .header("Referer", "https://anime-sama.tv/")
+                    .build();
+            String html = null;
+            try (Response resp = HTTP.newCall(req).execute()) {
+                if (resp.isSuccessful() && resp.body() != null) {
+                    html = resp.body().string();
+                }
+            }
+            if ((html == null || !html.contains("as-carte-oeuvre")) && ctx != null) {
+                html = WebViewFetcher.fetchText(ctx, searchUrl, "https://anime-sama.tv/", 8);
+            }
+            if (html == null || html.isEmpty()) return out;
+
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "data-url=[\"'](/catalogue/([a-z0-9-]+)/?)[\"'][^>]*data-nom=[\"']([^\"']+)[\"'](?:[^>]*data-img=[\"']([^\"']+)[\"'])?",
+                    java.util.regex.Pattern.CASE_INSENSITIVE
+            ).matcher(html);
+            while (m.find() && out.size() < limit) {
+                String relUrl = m.group(1).trim();
+                String slug = m.group(2).trim().toLowerCase(Locale.ROOT);
+                String title = m.group(3).trim();
+                String img = m.group(4) != null ? m.group(4).trim() : "";
+
+                Models.SearchResult sr = new Models.SearchResult();
+                sr.slug = slug;
+                sr.title = title;
+                sr.titleOriginal = title;
+                sr.coverUrl = img;
+                sr.directUrl = "https://anime-sama.tv" + (relUrl.endsWith("/") ? relUrl : (relUrl + "/"));
+                sr.hasVostfr = true;
+                sr.hasVf = true;
+                sr.status = "Anime-Sama";
+                sr.aliases.add(title);
+                sr.aliases.add(slug.replace("-", " "));
+                out.add(sr);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     private static List<Models.SearchResult> searchAniListOnline(String q, int limit) {

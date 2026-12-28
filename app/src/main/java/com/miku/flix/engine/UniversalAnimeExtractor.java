@@ -153,6 +153,23 @@ public class UniversalAnimeExtractor {
         Models.ResolvedAnimeSource cached = getCachedResolved(sr);
         if (cached != null) return cached;
 
+        if (sr.franimeId <= 0 && sr.directUrl != null && sr.directUrl.startsWith("http")) {
+            try {
+                Models.ResolvedAnimeSource directRes = resolveFromUrl(ctx, sr.directUrl);
+                if (directRes != null && !directRes.seasons.isEmpty()) {
+                    if ((directRes.coverUrl == null || directRes.coverUrl.isEmpty()) && sr.coverUrl != null) {
+                        directRes.coverUrl = sr.coverUrl;
+                    }
+                    if ((directRes.title == null || directRes.title.isEmpty()) && sr.title != null) {
+                        directRes.title = sr.title;
+                    }
+                    putCachedResolved(sr, directRes);
+                    return directRes;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         if (sr.franimeId <= 0) {
             Models.SearchResult cat = AnimeSearchEngine.findInCatalogByIdOrSlug(ctx, 0, sr.title != null && !sr.title.isEmpty() ? sr.title : sr.slug);
             if (cat == null && sr.slug != null && !sr.slug.isEmpty()) {
@@ -552,6 +569,14 @@ public class UniversalAnimeExtractor {
                 }
             }
             if (!bySeason.isEmpty()) {
+                for (Models.SeasonSource ss : bySeason.values()) {
+                    if (!ss.hasVf) {
+                        int vfCnt = probeAnimeSamaEpisodeCount(ctx, domain, slug, "saison" + ss.seasonNum, "vf");
+                        if (vfCnt > 0) {
+                            ss.addLanguage("vf", "https://" + domain + "/catalogue/" + slug + "/saison" + ss.seasonNum + "/vf/", vfCnt);
+                        }
+                    }
+                }
                 out.seasons.addAll(bySeason.values());
                 return;
             }
