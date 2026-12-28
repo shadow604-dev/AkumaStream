@@ -870,7 +870,10 @@ public class MainActivity extends AppCompatActivity {
         badges.setOrientation(LinearLayout.HORIZONTAL);
         badges.setPadding(0, UiStyles.dp(this, 6), 0, 0);
 
-        badges.addView(UiStyles.makeBadge(this, sr.seasonsCount + " S • " + sr.totalEpisodes + " ép.", UiStyles.COLOR_ELEVATED, UiStyles.COLOR_MUTED));
+        String countLabel = (sr.seasonsCount > 0 || sr.totalEpisodes > 0)
+                ? (sr.seasonsCount + " S • " + sr.totalEpisodes + " ép.")
+                : (sr.status != null && !sr.status.isEmpty() ? sr.status : "Catalogue");
+        badges.addView(UiStyles.makeBadge(this, countLabel, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_MUTED));
         if ("VOSTFR".equals(activeSearchFilter) && sr.hasVostfr) {
             TextView bVo = UiStyles.makeBadge(this, "VOSTFR", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
