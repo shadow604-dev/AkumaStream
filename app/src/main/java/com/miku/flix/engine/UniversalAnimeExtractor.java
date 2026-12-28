@@ -726,7 +726,8 @@ public class UniversalAnimeExtractor {
                                     }
                                 }
                             }
-                        } else {
+                        }
+                        if (js == null || !js.contains("var eps")) {
                             // Chercher le vrai slug sur anime-sama.tv/catalogue/?search=...
                             String searchUrl = "https://" + dom + "/catalogue/?search=" + Uri.encode(ep.animeTitle != null ? ep.animeTitle : sl);
                             String sHtml = httpGet(ctx, searchUrl, "https://" + dom + "/", false);
@@ -735,13 +736,18 @@ public class UniversalAnimeExtractor {
                             }
                             if (sHtml != null) {
                                 Matcher ms = Pattern.compile("href=[\"'](?:https?://[^\"']+)?/?catalogue/([a-z0-9-]+)", Pattern.CASE_INSENSITIVE).matcher(sHtml);
-                                if (ms.find()) {
+                                while (ms.find()) {
                                     String realSlug = ms.group(1).toLowerCase(Locale.ROOT);
+                                    if (realSlug.equals(sl)) continue;
                                     MikuLog.log(ctx, "AS-SEARCH", "Found slug=" + realSlug);
                                     String rBase = "https://" + dom + "/catalogue/" + realSlug + "/saison" + ep.seasonNum + "/" + asLang + "/";
                                     String rJs = httpGet(ctx, rBase + "episodes.js", rBase, false);
-                                    if (rJs != null && rJs.contains("var eps")) js = rJs;
-                                } else {
+                                    if (rJs != null && rJs.contains("var eps")) {
+                                        js = rJs;
+                                        break;
+                                    }
+                                }
+                                if (js == null || !js.contains("var eps")) {
                                     MikuLog.log(ctx, "AS-SEARCH", "No match len=" + sHtml.length());
                                 }
                             }
@@ -816,6 +822,7 @@ public class UniversalAnimeExtractor {
         candidateEmbeds.sort((a, b) -> scoreEmbedPriority(b) - scoreEmbedPriority(a));
         MikuLog.log(ctx, "RESOLVE", "Embeds(" + candidateEmbeds.size() + ")=" + candidateEmbeds);
 
+        boolean sawSibnetOnly = false;
         for (String embedUrl : candidateEmbeds) {
             boolean isFrAnimePage = embedUrl.contains("franime.fr/");
             StreamTarget resolved = isFrAnimePage ? null : extractStreamFromPlayerEmbed(ctx, embedUrl);
@@ -829,6 +836,7 @@ public class UniversalAnimeExtractor {
             String sniffed = WebViewFetcher.sniffVideoStream(ctx, embedUrl, eRef, 12);
             if (sniffed != null && sniffed.startsWith("EMBED:")) {
                 String subEmbed = sniffed.substring(6);
+                if (subEmbed.contains("sibnet.ru")) sawSibnetOnly = true;
                 StreamTarget subRes = extractStreamFromPlayerEmbed(ctx, subEmbed);
                 if (subRes != null && subRes.streamUrl != null) {
                     MikuLog.log(ctx, "RESOLVE", "OK via WebView->Embed: " + subEmbed + " -> " + subRes.streamUrl);
@@ -836,6 +844,7 @@ public class UniversalAnimeExtractor {
                 }
                 sniffed = WebViewFetcher.sniffVideoStream(ctx, subEmbed, eRef, 10);
             }
+            if (embedUrl.contains("sibnet.ru")) sawSibnetOnly = true;
             if (sniffed != null && !sniffed.isEmpty() && !sniffed.startsWith("EMBED:")) {
                 MikuLog.log(ctx, "RESOLVE", "OK via WebView: " + eu.getHost() + " -> " + sniffed);
                 StreamTarget st = new StreamTarget();
@@ -861,6 +870,9 @@ public class UniversalAnimeExtractor {
 
         if (sawCloudflare && candidateEmbeds.isEmpty()) {
             throw new Exception("Protection Cloudflare active sur la source. Ouvre Paramètres → Rafraîchir session puis réessaie.");
+        }
+        if (sawSibnetOnly) {
+            throw new Exception("Le lecteur trouvé (sibnet.ru) est bloqué en France par ton opérateur (timeout). Essaie la VOSTFR, un autre animé ou active un VPN.");
         }
         throw new Exception("Aucun lecteur vidéo compatible trouvé pour S" + ep.seasonNum + " Ép." + ep.episodeNum + " (" + lang.toUpperCase(Locale.ROOT) + ", lecteurs testés: " + candidateEmbeds.size() + ").");
     }

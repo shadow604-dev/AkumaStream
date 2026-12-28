@@ -75,7 +75,7 @@ public class WebViewFetcher {
                                                 String low = (t + " " + h).toLowerCase(Locale.ROOT);
                                                 boolean isCf = low.contains("just a moment") || low.contains("cf-browser-verification") || low.contains("attention required");
                                                 if (!isCf && (!t.trim().isEmpty() || h.contains("var eps"))) {
-                                                    String outText = h.contains("var eps") ? h : t;
+                                                    String outText = (h.contains("var eps") || h.contains("catalogue/")) ? h : t;
                                                     MikuLog.log(ctx, "WV-TXT", "OK len=" + outText.length() + " url=" + url);
                                                     result.set(outText);
                                                     done.set(true);
