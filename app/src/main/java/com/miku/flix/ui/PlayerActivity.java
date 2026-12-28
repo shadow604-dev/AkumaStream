@@ -1,11 +1,16 @@
 package com.miku.flix.ui;
 
+import android.app.PictureInPictureParams;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Rational;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -131,6 +136,16 @@ public class PlayerActivity extends AppCompatActivity {
             persistCurrentProgress(true);
             finish();
         });
+
+        TextView btnPip = findViewById(R.id.btn_player_pip);
+        if (btnPip != null) {
+            if (isPipSupported()) {
+                btnPip.setVisibility(View.VISIBLE);
+                btnPip.setOnClickListener(v -> enterPipMode());
+            } else {
+                btnPip.setVisibility(View.GONE);
+            }
+        }
 
         TextView btnResize = findViewById(R.id.btn_player_resize);
         final boolean[] isZoomMode = new boolean[]{LibraryRepository.get(this).isDefaultZoomFullscreen()};
@@ -570,14 +585,80 @@ public class PlayerActivity extends AppCompatActivity {
         handler.post(uiProgressTask);
     }
 
+    private boolean isPipSupported() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private void enterPipMode() {
+        if (!isPipSupported() || isFinishing() || isDestroyed()) return;
+        try {
+            Rational aspectRatio = new Rational(16, 9);
+            if (player != null && player.getVideoSize().width > 0 && player.getVideoSize().height > 0) {
+                int w = player.getVideoSize().width;
+                int h = player.getVideoSize().height;
+                float ratio = (float) w / (float) h;
+                if (ratio >= 0.42f && ratio <= 2.39f) {
+                    aspectRatio = new Rational(w, h);
+                }
+            }
+            PictureInPictureParams params = new PictureInPictureParams.Builder()
+                    .setAspectRatio(aspectRatio)
+                    .build();
+            setControlsVisible(false);
+            if (btnSkip != null) btnSkip.setVisibility(View.GONE);
+            if (btnNextFloating != null) btnNextFloating.setVisibility(View.GONE);
+            if (tvGestureFeedback != null) tvGestureFeedback.setVisibility(View.GONE);
+            enterPictureInPictureMode(params);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (player != null && player.isPlaying() && isPipSupported()) {
+            enterPipMode();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode) {
+            setControlsVisible(false);
+            if (btnSkip != null) btnSkip.setVisibility(View.GONE);
+            if (btnNextFloating != null) btnNextFloating.setVisibility(View.GONE);
+            if (tvGestureFeedback != null) tvGestureFeedback.setVisibility(View.GONE);
+        } else {
+            hideSystemBars();
+            setControlsVisible(true);
+        }
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        persistCurrentProgress(true);
+        boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        if (!inPip) {
+            handler.removeCallbacks(periodicSaveTask);
+            handler.removeCallbacks(uiProgressTask);
+            handler.removeCallbacks(hideControlsTask);
+            if (player != null) {
+                player.pause();
+            }
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
         handler.removeCallbacks(periodicSaveTask);
         handler.removeCallbacks(uiProgressTask);
         handler.removeCallbacks(hideControlsTask);
         persistCurrentProgress(true);
-        if (player != null) {
+        if (player != null && player.isPlaying()) {
             player.pause();
         }
     }

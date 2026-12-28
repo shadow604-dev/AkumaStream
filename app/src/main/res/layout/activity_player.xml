@@ -68,6 +68,21 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/btn_player_pip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:background="#40000000"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="⧉ PiP"
+                android:textColor="#93C5FD"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/btn_player_resize"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

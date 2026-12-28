@@ -36,6 +36,9 @@ import okhttp3.Response;
 
 public class ApkAutoUpdater {
 
+    private static final String GITHUB_VERSION_URL = "https://github.com/shadow604-dev/AkumaStream/releases/download/mikuflix-latest/mikuflix-version.json";
+    private static final String GITHUB_APK_URL = "https://github.com/shadow604-dev/AkumaStream/releases/download/mikuflix-latest/AkumaStream.apk";
+
     private static long lastAutoCheckMs = 0L;
     private static int dismissedVersionCodeSession = -1;
     private static File pendingInstallApk = null;
@@ -86,7 +89,8 @@ public class ApkAutoUpdater {
         lastAutoCheckMs = now;
 
         final String serverBase = LibraryRepository.get(activity).getServerUrl();
-        if (serverBase.isEmpty()) return;
+        final boolean useCustomServer = !serverBase.isEmpty();
+        final String versionUrl = useCustomServer ? (serverBase + "/api/mikuflix/version") : GITHUB_VERSION_URL;
 
         final int localCode = getInstalledVersionCode(activity);
         final String localName = getInstalledVersionName(activity);
@@ -98,7 +102,7 @@ public class ApkAutoUpdater {
         new Thread(() -> {
             try {
                 Request req = new Request.Builder()
-                        .url(serverBase + "/api/mikuflix/version")
+                        .url(versionUrl)
                         .header("User-Agent", "MikuFlix-Android/" + localName)
                         .get()
                         .build();
@@ -110,13 +114,20 @@ public class ApkAutoUpdater {
                         return;
                     }
                     JSONObject obj = new JSONObject(resp.body().string());
-                    if (!obj.optBoolean("ok", false)) return;
+                    if (useCustomServer && !obj.optBoolean("ok", false)) return;
+                    if (!obj.has("version_code")) return;
 
                     int remoteCode = obj.optInt("version_code", 1);
                     String remoteName = obj.optString("version_name", localName);
                     long sizeBytes = obj.optLong("size_bytes", 0L);
-                    String dlPath = obj.optString("download_path", "/mikuflix.apk");
-                    String fullDlUrl = dlPath.startsWith("http") ? dlPath : (serverBase + (dlPath.startsWith("/") ? dlPath : ("/" + dlPath)));
+                    String fullDlUrl;
+                    if (useCustomServer) {
+                        String dlPath = obj.optString("download_path", "/mikuflix.apk");
+                        fullDlUrl = dlPath.startsWith("http") ? dlPath : (serverBase + (dlPath.startsWith("/") ? dlPath : ("/" + dlPath)));
+                    } else {
+                        String dlPath = obj.optString("download_url", "");
+                        fullDlUrl = dlPath.startsWith("http") ? dlPath : GITHUB_APK_URL;
+                    }
 
                     if (remoteCode > localCode) {
                         if (!manualTrigger && remoteCode == dismissedVersionCodeSession) {
