@@ -1235,6 +1235,68 @@ public class MainActivity extends AppCompatActivity {
         cardCf.addView(btnCfFr, cfFrLp);
 
         content.addView(cardCf);
+
+        LinearLayout cardDebug = makeSettingsCard();
+        TextView hDebug = new TextView(this);
+        hDebug.setText("🐛 Debug temporaire");
+        hDebug.setTextColor(UiStyles.COLOR_TEXT);
+        hDebug.setTextSize(15f);
+        hDebug.setTypeface(Typeface.DEFAULT_BOLD);
+        hDebug.setPadding(0, 0, 0, UiStyles.dp(this, 10));
+        cardDebug.addView(hDebug);
+
+        TextView btnCopyLogs = new TextView(this);
+        btnCopyLogs.setText("📋 Copier les logs");
+        btnCopyLogs.setTextColor(UiStyles.COLOR_TEXT);
+        btnCopyLogs.setGravity(Gravity.CENTER);
+        btnCopyLogs.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
+        btnCopyLogs.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
+        btnCopyLogs.setOnClickListener(v -> {
+            String logs = com.miku.flix.engine.MikuLog.getRecentLogsText();
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("AkumaStream Logs", logs));
+                Toast.makeText(this, "📋 Logs copiés dans le presse-papier !", Toast.LENGTH_SHORT).show();
+            }
+        });
+        cardDebug.addView(btnCopyLogs);
+
+        TextView btnViewLogs = new TextView(this);
+        btnViewLogs.setText("👁️ Afficher les logs");
+        btnViewLogs.setTextColor(UiStyles.COLOR_TEXT);
+        btnViewLogs.setGravity(Gravity.CENTER);
+        btnViewLogs.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
+        btnViewLogs.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
+        btnViewLogs.setOnClickListener(v -> {
+            String logs = com.miku.flix.engine.MikuLog.getRecentLogsText();
+            ScrollView sv = new ScrollView(this);
+            TextView tv = new TextView(this);
+            tv.setText(logs);
+            tv.setTextColor(UiStyles.COLOR_TEXT);
+            tv.setTextSize(11f);
+            tv.setTypeface(Typeface.MONOSPACE);
+            tv.setTextIsSelectable(true);
+            int p = UiStyles.dp(this, 14);
+            tv.setPadding(p, p, p, p);
+            sv.addView(tv);
+            new AlertDialog.Builder(this)
+                    .setTitle("Logs récents (MikuLog)")
+                    .setView(sv)
+                    .setNegativeButton("Fermer", null)
+                    .setPositiveButton("📋 Copier", (d, w) -> {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("AkumaStream Logs", logs));
+                            Toast.makeText(this, "📋 Logs copiés !", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .show();
+        });
+        LinearLayout.LayoutParams viewLogsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        viewLogsLp.topMargin = UiStyles.dp(this, 8);
+        cardDebug.addView(btnViewLogs, viewLogsLp);
+
+        content.addView(cardDebug);
         return scroll;
     }
 

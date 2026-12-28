@@ -48,6 +48,18 @@ public class MikuLog {
         }
     }
 
+    public static String getRecentLogsText() {
+        synchronized (RECENT) {
+            if (RECENT.isEmpty()) return "(Aucun log enregistré pour le moment)";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < RECENT.size(); i++) {
+                if (i > 0) sb.append('\n');
+                sb.append(RECENT.get(i));
+            }
+            return sb.toString();
+        }
+    }
+
     public static void flushNow(Context ctx) {
         if (ctx == null) return;
         final Context appCtx = ctx.getApplicationContext();
