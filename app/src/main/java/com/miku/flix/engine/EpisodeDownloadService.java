@@ -467,14 +467,14 @@ public class EpisodeDownloadService extends Service {
         if (initMapUrl != null) {
             File partFile = new File(animeDir, baseName + ".mp4.part");
             File destFile = new File(animeDir, baseName + ".mp4");
-            ExecutorService pool = Executors.newFixedThreadPool(10);
-            try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 1048576)) {
+            ExecutorService pool = Executors.newFixedThreadPool(5);
+            try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 524288)) {
                 bos.write(fetchBytes(initMapUrl, target.referer));
                 int totalSegs = segmentUrls.size();
                 long writtenBytes = 0;
                 long lastBroadcast = 0;
                 long startMs = System.currentTimeMillis();
-                final int window = 16;
+                final int window = 6;
                 List<Future<byte[]>> windowFutures = new ArrayList<>(totalSegs);
                 int nextSubmit = 0;
                 while (nextSubmit < Math.min(totalSegs, window)) {
@@ -484,6 +484,7 @@ public class EpisodeDownloadService extends Service {
                 for (int i = 0; i < totalSegs; i++) {
                     checkCancelled(repo, ep);
                     byte[] segData = windowFutures.get(i).get();
+                    windowFutures.set(i, null);
                     if (nextSubmit < totalSegs) {
                         windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
                         nextSubmit++;
@@ -526,13 +527,13 @@ public class EpisodeDownloadService extends Service {
         StringBuilder localM3u8 = new StringBuilder();
         localM3u8.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:15\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n");
 
-        ExecutorService pool = Executors.newFixedThreadPool(10);
+        ExecutorService pool = Executors.newFixedThreadPool(5);
         long writtenBytes = 0;
         try {
             int totalSegs = segmentUrls.size();
             long lastBroadcast = 0;
             long startMs = System.currentTimeMillis();
-            final int window = 16;
+            final int window = 6;
             List<Future<byte[]>> windowFutures = new ArrayList<>(totalSegs);
             int nextSubmit = 0;
             while (nextSubmit < Math.min(totalSegs, window)) {
@@ -542,6 +543,7 @@ public class EpisodeDownloadService extends Service {
             for (int segIdx = 0; segIdx < totalSegs; segIdx++) {
                 checkCancelled(repo, ep);
                 byte[] segData = windowFutures.get(segIdx).get();
+                windowFutures.set(segIdx, null);
                 if (nextSubmit < totalSegs) {
                     windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
                     nextSubmit++;
