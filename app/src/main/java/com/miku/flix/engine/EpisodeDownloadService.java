@@ -225,9 +225,8 @@ public class EpisodeDownloadService extends Service {
     }
 
     private File tryDownloadViaServerBridge(LibraryRepository repo, Models.EpisodeItem ep, File animeDir, String label) throws Exception {
-        String base = repo.prefs().getString("server_url", "http://shadow604.ddns.net:5000");
-        if (base == null || base.trim().isEmpty()) base = "http://shadow604.ddns.net:5000";
-        base = base.trim().replaceAll("/+$", "");
+        String base = repo.getServerUrl();
+        if (base.isEmpty()) return null;
 
         org.json.JSONObject payload = new org.json.JSONObject();
         payload.put("slug", ep.animeSlug != null ? ep.animeSlug : "");

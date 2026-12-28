@@ -874,9 +874,8 @@ public class UniversalAnimeExtractor {
 
     private static StreamTarget resolveEpisodeViaServerBridge(Context ctx, Models.EpisodeItem ep, String lang, List<String> candidateEmbeds) {
         try {
-            String base = LibraryRepository.get(ctx).prefs().getString("server_url", "http://shadow604.ddns.net:5000");
-            if (base == null || base.trim().isEmpty()) base = "http://shadow604.ddns.net:5000";
-            base = base.trim().replaceAll("/+$", "");
+            String base = LibraryRepository.get(ctx).getServerUrl();
+            if (base.isEmpty()) return null;
             String apiUrl = base + "/api/mikuflix/resolve-episode?slug=" + Uri.encode(ep.animeSlug != null ? ep.animeSlug : "")
                     + "&season=" + ep.seasonNum
                     + "&ep=" + ep.episodeNum
@@ -909,9 +908,8 @@ public class UniversalAnimeExtractor {
 
     private static StreamTarget resolveViaServerBridge(Context ctx, String embedUrl) {
         try {
-            String base = LibraryRepository.get(ctx).prefs().getString("server_url", "http://shadow604.ddns.net:5000");
-            if (base == null || base.trim().isEmpty()) base = "http://shadow604.ddns.net:5000";
-            base = base.trim().replaceAll("/+$", "");
+            String base = LibraryRepository.get(ctx).getServerUrl();
+            if (base.isEmpty()) return null;
             String apiUrl = base + "/api/mikuflix/resolve-embed?url=" + Uri.encode(embedUrl);
             String body = httpGet(ctx, apiUrl, base + "/", false);
             if (body != null && body.startsWith("{")) {

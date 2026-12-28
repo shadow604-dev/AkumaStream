@@ -62,9 +62,8 @@ public class MikuLog {
             PENDING.clear();
         }
         try {
-            String base = LibraryRepository.get(ctx).prefs().getString("server_url", "http://shadow604.ddns.net:5000");
-            if (base == null || base.trim().isEmpty()) base = "http://shadow604.ddns.net:5000";
-            base = base.trim().replaceAll("/+$", "");
+            String base = LibraryRepository.get(ctx).getServerUrl();
+            if (base.isEmpty()) return;
             JSONObject payload = new JSONObject();
             JSONArray arr = new JSONArray();
             for (String s : batch) arr.put(s);
