@@ -336,9 +336,21 @@ public class DownloadPickerHelper {
         btnCancel.setGravity(Gravity.CENTER);
         btnCancel.setPadding(UiStyles.dp(activity, 14), UiStyles.dp(activity, 12), UiStyles.dp(activity, 14), UiStyles.dp(activity, 12));
         btnCancel.setBackground(UiStyles.roundedBg(activity, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 14));
-        LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        cancelLp.setMarginEnd(UiStyles.dp(activity, 10));
+        LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f);
+        cancelLp.setMarginEnd(UiStyles.dp(activity, 8));
         actionBar.addView(btnCancel, cancelLp);
+
+        TextView btnStream = new TextView(activity);
+        btnStream.setText("▶ Stream");
+        btnStream.setTextColor(Color.WHITE);
+        btnStream.setTextSize(14f);
+        btnStream.setTypeface(Typeface.DEFAULT_BOLD);
+        btnStream.setGravity(Gravity.CENTER);
+        btnStream.setPadding(UiStyles.dp(activity, 12), UiStyles.dp(activity, 12), UiStyles.dp(activity, 12), UiStyles.dp(activity, 12));
+        btnStream.setBackground(UiStyles.roundedBg(activity, Color.parseColor("#1D4ED8"), Color.parseColor("#60A5FA"), 14));
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f);
+        stLp.setMarginEnd(UiStyles.dp(activity, 8));
+        actionBar.addView(btnStream, stLp);
 
         TextView btnConfirmDownload = new TextView(activity);
         btnConfirmDownload.setText("📥 Télécharger");
@@ -346,9 +358,9 @@ public class DownloadPickerHelper {
         btnConfirmDownload.setTextSize(14f);
         btnConfirmDownload.setTypeface(Typeface.DEFAULT_BOLD);
         btnConfirmDownload.setGravity(Gravity.CENTER);
-        btnConfirmDownload.setPadding(UiStyles.dp(activity, 14), UiStyles.dp(activity, 12), UiStyles.dp(activity, 14), UiStyles.dp(activity, 12));
+        btnConfirmDownload.setPadding(UiStyles.dp(activity, 12), UiStyles.dp(activity, 12), UiStyles.dp(activity, 12), UiStyles.dp(activity, 12));
         btnConfirmDownload.setBackground(UiStyles.gradientButtonBg(activity, UiStyles.COLOR_PURPLE, UiStyles.COLOR_PINK, 14));
-        LinearLayout.LayoutParams dlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f);
+        LinearLayout.LayoutParams dlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f);
         actionBar.addView(btnConfirmDownload, dlLp);
         shell.addView(actionBar);
 
@@ -425,7 +437,7 @@ public class DownloadPickerHelper {
             }
             quickRow.setVisibility(android.view.View.VISIBLE);
             int maxEp = Math.max(1, currentMaxEp[0]);
-            lblEps.setText("🎞️ " + maxEp + " épisode(s) détecté(s) — touche pour choisir :");
+            lblEps.setText("🎞️ " + maxEp + " épisode(s) — touche pour cocher, appui long pour ▶ streamer :");
 
             int cols = 6;
             LinearLayout row = null;
@@ -460,6 +472,19 @@ public class DownloadPickerHelper {
                     else selectedEpisodes.add(epNum);
                     styleChip.run();
                     updateSummary.run();
+                });
+
+                chip.setOnLongClickListener(v -> {
+                    int sIdx = Math.max(0, Math.min(activeTabIdx[0], resolved.seasons.size() - 1));
+                    Models.SeasonSource ss = resolved.seasons.get(sIdx);
+                    int cId = rgLang.getCheckedRadioButtonId();
+                    String lang = currentSeasonLangs.get(0);
+                    if (cId >= 1000 && cId < 2000) {
+                        int lIdx = cId - 1000;
+                        if (lIdx >= 0 && lIdx < currentSeasonLangs.size()) lang = currentSeasonLangs.get(lIdx);
+                    }
+                    launchStreamingEpisode(activity, resolved, ss, epNum, lang);
+                    return true;
                 });
 
                 LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -655,6 +680,18 @@ public class DownloadPickerHelper {
         }
 
         btnCancel.setOnClickListener(v -> dlg.dismiss());
+        btnStream.setOnClickListener(v -> {
+            int sIdx = Math.max(0, Math.min(activeTabIdx[0], resolved.seasons.size() - 1));
+            Models.SeasonSource ss = resolved.seasons.get(sIdx);
+            int epNum = selectedEpisodes.isEmpty() ? 1 : selectedEpisodes.iterator().next();
+            int cId = rgLang.getCheckedRadioButtonId();
+            String lang = currentSeasonLangs.get(0);
+            if (cId >= 1000 && cId < 2000) {
+                int lIdx = cId - 1000;
+                if (lIdx >= 0 && lIdx < currentSeasonLangs.size()) lang = currentSeasonLangs.get(lIdx);
+            }
+            launchStreamingEpisode(activity, resolved, ss, epNum, lang);
+        });
         btnConfirmDownload.setOnClickListener(v -> {
             boolean hasMultiCustomized = false;
             for (int cIdx : customizedSeasons) {
@@ -768,6 +805,53 @@ public class DownloadPickerHelper {
             }
         });
         dlg.show();
+    }
+
+    public static void launchStreamingEpisode(Activity activity, Models.ResolvedAnimeSource resolved, Models.SeasonSource ss, int epNum, String lang) {
+        Models.EpisodeItem ep = new Models.EpisodeItem();
+        ep.id = LibraryRepository.buildEpisodeId(resolved.slug, ss.seasonNum, epNum, lang);
+        ep.animeSlug = resolved.slug;
+        ep.animeTitle = resolved.title;
+        ep.coverUrl = resolved.coverUrl;
+        ep.seasonNum = ss.seasonNum;
+        ep.seasonName = ss.seasonName;
+        ep.episodeNum = epNum;
+        ep.language = lang;
+        ep.franimeId = resolved.franimeId;
+        ep.sourcePageUrl = ss.getUrlForLang(lang);
+        if (ep.sourcePageUrl == null || ep.sourcePageUrl.isEmpty()) ep.sourcePageUrl = resolved.originUrl;
+
+        AlertDialog loader = UiStyles.showModernLoadingDialog(
+                activity,
+                "▶ Lancement du streaming...",
+                resolved.title + " • S" + ss.seasonNum + " Ép." + epNum + " (" + lang.toUpperCase(Locale.ROOT) + ")"
+        );
+        EXEC.execute(() -> {
+            try {
+                UniversalAnimeExtractor.StreamTarget target = UniversalAnimeExtractor.resolveEpisodeStream(activity, ep);
+                activity.runOnUiThread(() -> {
+                    loader.dismiss();
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    android.content.Intent intent = new android.content.Intent(activity, PlayerActivity.class);
+                    intent.putExtra("episode_id", ep.id);
+                    intent.putExtra("anime_slug", ep.animeSlug);
+                    intent.putExtra("anime_title", ep.animeTitle);
+                    intent.putExtra("cover_url", ep.coverUrl);
+                    intent.putExtra("season_num", ep.seasonNum);
+                    intent.putExtra("episode_num", ep.episodeNum);
+                    intent.putExtra("language", ep.language);
+                    intent.putExtra("stream_url", target.streamUrl);
+                    intent.putExtra("stream_referer", target.referer);
+                    intent.putExtra("stream_is_hls", target.isHls);
+                    activity.startActivity(intent);
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> {
+                    loader.dismiss();
+                    Toast.makeText(activity, "❌ Streaming impossible : " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     private static List<Integer> parseEpisodeRange(String raw, int maxEp) {

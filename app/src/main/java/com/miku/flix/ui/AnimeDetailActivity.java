@@ -390,6 +390,47 @@ public class AnimeDetailActivity extends AppCompatActivity {
             }
         }
 
+        if (!isReady) {
+            TextView streamBtn = UiStyles.makeBadge(this, "▶ Stream", Color.parseColor("#1D4ED8"), Color.WHITE);
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sLp.setMarginStart(UiStyles.dp(this, 6));
+            streamBtn.setOnClickListener(v -> {
+                AlertDialog loader = UiStyles.showModernLoadingDialog(
+                        this,
+                        "▶ Lancement du streaming...",
+                        targetEp.animeTitle + " • S" + targetEp.seasonNum + " Ép." + targetEp.episodeNum
+                );
+                new Thread(() -> {
+                    try {
+                        com.miku.flix.engine.UniversalAnimeExtractor.StreamTarget target =
+                                com.miku.flix.engine.UniversalAnimeExtractor.resolveEpisodeStream(this, targetEp);
+                        runOnUiThread(() -> {
+                            loader.dismiss();
+                            if (isFinishing() || isDestroyed()) return;
+                            Intent i = new Intent(this, PlayerActivity.class);
+                            i.putExtra("episode_id", targetEp.id);
+                            i.putExtra("anime_slug", targetEp.animeSlug);
+                            i.putExtra("anime_title", targetEp.animeTitle);
+                            i.putExtra("cover_url", targetEp.coverUrl);
+                            i.putExtra("season_num", targetEp.seasonNum);
+                            i.putExtra("episode_num", targetEp.episodeNum);
+                            i.putExtra("language", targetEp.language);
+                            i.putExtra("stream_url", target.streamUrl);
+                            i.putExtra("stream_referer", target.referer);
+                            i.putExtra("stream_is_hls", target.isHls);
+                            startActivity(i);
+                        });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> {
+                            loader.dismiss();
+                            Toast.makeText(this, "❌ Streaming impossible : " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        });
+                    }
+                }, "StreamResolve").start();
+            });
+            row.addView(streamBtn, sLp);
+        }
+
         if (isReady) {
             TextView watchToggle = UiStyles.makeBadge(this,
                     watched ? "✓ Vu" : "○ Vu ?",

@@ -75,6 +75,9 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean fallbackSkipped = false;
 
     private Models.EpisodeItem currentEpisode;
+    private String streamUrl;
+    private String streamReferer;
+    private boolean streamIsHls;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final Runnable hideControlsTask = () -> setControlsVisible(false);
@@ -280,11 +283,30 @@ public class PlayerActivity extends AppCompatActivity {
         setControlsVisible(true);
 
         String epId = getIntent().getStringExtra("episode_id");
-        currentEpisode = epId != null ? LibraryRepository.get(this).getEpisodeById(epId) : null;
-        if (currentEpisode == null || currentEpisode.localPath == null || !new File(currentEpisode.localPath).exists()) {
-            Toast.makeText(this, "Fichier vidéo introuvable sur le téléphone.", Toast.LENGTH_LONG).show();
-            finish();
-            return;
+        streamUrl = getIntent().getStringExtra("stream_url");
+        streamReferer = getIntent().getStringExtra("stream_referer");
+        streamIsHls = getIntent().getBooleanExtra("stream_is_hls", streamUrl != null && streamUrl.contains(".m3u8"));
+
+        if (streamUrl != null && !streamUrl.isEmpty()) {
+            currentEpisode = epId != null ? LibraryRepository.get(this).getEpisodeById(epId) : null;
+            if (currentEpisode == null) {
+                currentEpisode = new Models.EpisodeItem();
+                currentEpisode.id = epId != null ? epId : ("stream_" + System.currentTimeMillis());
+                currentEpisode.animeSlug = getIntent().getStringExtra("anime_slug");
+                currentEpisode.animeTitle = getIntent().getStringExtra("anime_title");
+                currentEpisode.coverUrl = getIntent().getStringExtra("cover_url");
+                currentEpisode.seasonNum = getIntent().getIntExtra("season_num", 1);
+                currentEpisode.episodeNum = getIntent().getIntExtra("episode_num", 1);
+                currentEpisode.language = getIntent().getStringExtra("language");
+                if (currentEpisode.language == null) currentEpisode.language = "vostfr";
+            }
+        } else {
+            currentEpisode = epId != null ? LibraryRepository.get(this).getEpisodeById(epId) : null;
+            if (currentEpisode == null || currentEpisode.localPath == null || !new File(currentEpisode.localPath).exists()) {
+                Toast.makeText(this, "Fichier vidéo introuvable sur le téléphone.", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
         }
 
         initPlayerAndLoad(currentEpisode, -1L);
@@ -460,8 +482,19 @@ public class PlayerActivity extends AppCompatActivity {
             DefaultExtractorsFactory extractorsFactory = new DefaultExtractorsFactory()
                     .setConstantBitrateSeekingEnabled(true)
                     .setConstantBitrateSeekingAlwaysEnabled(true);
+            androidx.media3.datasource.DefaultHttpDataSource.Factory httpFactory =
+                    new androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                            .setAllowCrossProtocolRedirects(true);
+            if (streamReferer != null && !streamReferer.isEmpty()) {
+                java.util.Map<String, String> hdrs = new java.util.HashMap<>();
+                hdrs.put("Referer", streamReferer);
+                httpFactory.setDefaultRequestProperties(hdrs);
+            }
+            androidx.media3.datasource.DefaultDataSource.Factory dsFactory =
+                    new androidx.media3.datasource.DefaultDataSource.Factory(this, httpFactory);
             player = new ExoPlayer.Builder(this)
-                    .setMediaSourceFactory(new DefaultMediaSourceFactory(this, extractorsFactory))
+                    .setMediaSourceFactory(new DefaultMediaSourceFactory(dsFactory, extractorsFactory))
                     .build();
             playerView.setPlayer(player);
             player.addListener(new Player.Listener() {
@@ -509,6 +542,7 @@ public class PlayerActivity extends AppCompatActivity {
             btnSwitchLang.setText("🗣️ Passer en " + targetAlt.language.toUpperCase(Locale.ROOT));
             btnSwitchLang.setOnClickListener(v -> {
                 long pos = player != null ? Math.max(0L, player.getCurrentPosition()) : 0L;
+                streamUrl = null;
                 Toast.makeText(this, "🗣️ Bascule audio vers " + targetAlt.language.toUpperCase(Locale.ROOT), Toast.LENGTH_SHORT).show();
                 initPlayerAndLoad(targetAlt, pos);
             });
@@ -523,6 +557,7 @@ public class PlayerActivity extends AppCompatActivity {
             btnNextEp.setText("⏭ Ép. " + String.format(Locale.US, "%02d", nextEp.episodeNum));
             btnNextEp.setOnClickListener(v -> {
                 persistCurrentProgress(true);
+                streamUrl = null;
                 initPlayerAndLoad(nextEp, 0L);
             });
         } else {
@@ -544,10 +579,18 @@ public class PlayerActivity extends AppCompatActivity {
             }
         }
 
-        File file = new File(ep.localPath);
-        MediaItem.Builder mib = new MediaItem.Builder().setUri(Uri.fromFile(file));
-        if (ep.localPath.endsWith(".m3u8")) {
-            mib.setMimeType(MimeTypes.APPLICATION_M3U8);
+        MediaItem.Builder mib;
+        if (streamUrl != null && !streamUrl.isEmpty()) {
+            mib = new MediaItem.Builder().setUri(Uri.parse(streamUrl));
+            if (streamIsHls || streamUrl.contains(".m3u8")) {
+                mib.setMimeType(MimeTypes.APPLICATION_M3U8);
+            }
+        } else {
+            File file = new File(ep.localPath);
+            mib = new MediaItem.Builder().setUri(Uri.fromFile(file));
+            if (ep.localPath.endsWith(".m3u8")) {
+                mib.setMimeType(MimeTypes.APPLICATION_M3U8);
+            }
         }
         player.setMediaItem(mib.build(), startPosMs);
         player.prepare();
