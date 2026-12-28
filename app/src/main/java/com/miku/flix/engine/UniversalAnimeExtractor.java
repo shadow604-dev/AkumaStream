@@ -690,6 +690,7 @@ public class UniversalAnimeExtractor {
             for (String dom : ANIME_SAMA_DOMAINS) {
                 for (String asLang : asLangs) {
                     String base = "https://" + dom + "/catalogue/" + sl + "/saison" + ep.seasonNum + "/" + asLang + "/";
+                    String resolvedPageBase = base;
                     String js = null;
                     try {
                         js = httpGet(ctx, base + "episodes.js", base, true);
@@ -699,6 +700,9 @@ public class UniversalAnimeExtractor {
                     } catch (CloudflareBlockedException cf) {
                         sawCloudflare = true;
                         js = WebViewFetcher.fetchText(ctx, base + "episodes.js", base, 10);
+                        if (js == null || !js.contains("var eps")) {
+                            js = WebViewFetcher.fetchText(ctx, base, "https://" + dom + "/catalogue/" + sl + "/", 10);
+                        }
                     } catch (Exception ignored) {
                     }
                     if ((js == null || !js.contains("var eps")) && "anime-sama.tv".equals(dom)) {
@@ -720,8 +724,12 @@ public class UniversalAnimeExtractor {
                                 if (lowP.contains("saison" + ep.seasonNum) && lowP.endsWith("/" + asLang)) {
                                     String altBase = "https://" + dom + "/catalogue/" + sl + "/" + pPath + "/";
                                     String altJs = httpGet(ctx, altBase + "episodes.js", altBase, false);
+                                    if (altJs == null || !altJs.contains("var eps")) {
+                                        altJs = httpGet(ctx, altBase, "https://" + dom + "/catalogue/" + sl + "/", false);
+                                    }
                                     if (altJs != null && altJs.contains("var eps")) {
                                         js = altJs;
+                                        resolvedPageBase = altBase;
                                         break;
                                     }
                                 }
@@ -742,8 +750,12 @@ public class UniversalAnimeExtractor {
                                     MikuLog.log(ctx, "AS-SEARCH", "Found slug=" + realSlug);
                                     String rBase = "https://" + dom + "/catalogue/" + realSlug + "/saison" + ep.seasonNum + "/" + asLang + "/";
                                     String rJs = httpGet(ctx, rBase + "episodes.js", rBase, false);
+                                    if (rJs == null || !rJs.contains("var eps")) {
+                                        rJs = httpGet(ctx, rBase, "https://" + dom + "/catalogue/" + realSlug + "/", false);
+                                    }
                                     if (rJs != null && rJs.contains("var eps")) {
                                         js = rJs;
+                                        resolvedPageBase = rBase;
                                         break;
                                     }
                                 }
@@ -755,9 +767,13 @@ public class UniversalAnimeExtractor {
                     }
                     if (js != null && js.contains("var eps")) {
                         List<List<String>> allArrays = extractAllAnimeSamaArrays(js);
+                        String jeton = extractAnimeSamaJeton(js);
                         for (List<String> arr : allArrays) {
                             if (ep.episodeNum >= 1 && ep.episodeNum <= arr.size()) {
                                 String emb = arr.get(ep.episodeNum - 1);
+                                if (emb != null && emb.startsWith("lien:") && jeton != null && !jeton.isEmpty()) {
+                                    emb = resolveAnimeSamaLien(ctx, dom, resolvedPageBase, jeton, emb.substring(5));
+                                }
                                 if (emb != null && emb.startsWith("http") && !candidateEmbeds.contains(emb)) {
                                     candidateEmbeds.add(emb);
                                 }
@@ -1124,13 +1140,39 @@ public class UniversalAnimeExtractor {
         return all.isEmpty() ? new ArrayList<>() : all.get(0);
     }
 
+    private static String extractAnimeSamaJeton(String js) {
+        if (js == null) return "";
+        Matcher m = Pattern.compile("var\\s+epsJeton\\s*=\\s*[\"']([^\"']+)[\"']").matcher(js);
+        return m.find() ? m.group(1).trim() : "";
+    }
+
+    private static String resolveAnimeSamaLien(Context ctx, String domain, String pageRef, String jeton, String lienId) {
+        try {
+            String apiUrl = "https://" + domain + "/api/lien.php?j=" + Uri.encode(jeton) + "&l=" + Uri.encode(lienId);
+            String body = httpGet(ctx, apiUrl, pageRef, false);
+            if (body == null) {
+                body = WebViewFetcher.fetchText(ctx, apiUrl, pageRef, 8);
+            }
+            if (body != null && body.trim().startsWith("{")) {
+                JSONObject obj = new JSONObject(body.trim());
+                String u = obj.optString("u", "").trim();
+                if (u.startsWith("http")) {
+                    MikuLog.log(ctx, "AS-LIEN", lienId + " -> " + u);
+                    return u;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     private static List<List<String>> extractAllAnimeSamaArrays(String js) {
         List<List<String>> arrays = new ArrayList<>();
         Matcher mArr = Pattern.compile("var\\s+eps\\d+\\s*=\\s*\\[(.*?)\\];", Pattern.DOTALL).matcher(js);
         while (mArr.find()) {
             String inside = mArr.group(1);
             List<String> urls = new ArrayList<>();
-            Matcher mUrl = Pattern.compile("[\"'](https?://[^\"']+)[\"']").matcher(inside);
+            Matcher mUrl = Pattern.compile("[\"']((?:https?://|lien:)[^\"']+)[\"']").matcher(inside);
             while (mUrl.find()) {
                 urls.add(mUrl.group(1).trim());
             }
