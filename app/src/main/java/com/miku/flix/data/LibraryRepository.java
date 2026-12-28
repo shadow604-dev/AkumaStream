@@ -601,6 +601,32 @@ public class LibraryRepository extends SQLiteOpenHelper {
         return out;
     }
 
+    public synchronized List<Models.WatchProgress> getWatchedHistoryAnimes() {
+        SQLiteDatabase db = getReadableDatabase();
+        List<Models.WatchProgress> out = new ArrayList<>();
+        Map<String, Boolean> seenAnime = new LinkedHashMap<>();
+        Cursor c = db.rawQuery(
+                "SELECT progress_key, anime_slug, anime_title, thumbnail, season_num, episode_num, language, position_ms, duration_ms, updated_at, dirty_sync " +
+                        "FROM watch_progress ORDER BY updated_at DESC LIMIT 300",
+                null
+        );
+        while (c.moveToNext()) {
+            Models.WatchProgress wp = readProgressCursor(c);
+            if (wp.animeSlug == null || wp.animeSlug.isEmpty()) continue;
+            if (wp.positionMs < 4000) continue;
+            if (seenAnime.containsKey(wp.animeSlug)) continue;
+            seenAnime.put(wp.animeSlug, true);
+            out.add(wp);
+        }
+        c.close();
+        return out;
+    }
+
+    public synchronized void clearWatchHistoryForAnime(String slug) {
+        if (slug == null || slug.isEmpty()) return;
+        getWritableDatabase().delete("watch_progress", "anime_slug = ?", new String[]{slug});
+    }
+
     public synchronized void markAllProgressSynced() {
         ContentValues cv = new ContentValues();
         cv.put("dirty_sync", 0);

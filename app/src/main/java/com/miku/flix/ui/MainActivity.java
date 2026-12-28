@@ -92,6 +92,8 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout continueRow;
     private LinearLayout watchlistSection;
     private LinearLayout watchlistRow;
+    private LinearLayout watchedSection;
+    private LinearLayout watchedRow;
     private LinearLayout libraryGridContainer;
     private TextView libraryCountBadge;
     private String currentLibraryFilter = "";
@@ -530,6 +532,27 @@ public class MainActivity extends AppCompatActivity {
         watchlistSection.addView(wlHsv);
         content.addView(watchlistSection);
 
+        watchedSection = new LinearLayout(this);
+        watchedSection.setOrientation(LinearLayout.VERTICAL);
+        watchedSection.setPadding(0, UiStyles.dp(this, 20), 0, 0);
+        watchedSection.setVisibility(View.GONE);
+
+        TextView wdHeader = new TextView(this);
+        wdHeader.setText("✓ Déjà vus");
+        wdHeader.setTextColor(UiStyles.COLOR_TEXT);
+        wdHeader.setTextSize(17f);
+        wdHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        watchedSection.addView(wdHeader);
+
+        HorizontalScrollView wdHsv = new HorizontalScrollView(this);
+        wdHsv.setHorizontalScrollBarEnabled(false);
+        wdHsv.setPadding(0, UiStyles.dp(this, 10), 0, 0);
+        watchedRow = new LinearLayout(this);
+        watchedRow.setOrientation(LinearLayout.HORIZONTAL);
+        wdHsv.addView(watchedRow);
+        watchedSection.addView(wdHsv);
+        content.addView(watchedSection);
+
         return scroll;
     }
 
@@ -602,6 +625,19 @@ public class MainActivity extends AppCompatActivity {
             watchlistRow.removeAllViews();
             for (Models.AnimeItem wa : watchlist) {
                 watchlistRow.addView(buildWatchlistCard(repo, wa));
+            }
+        }
+
+        if (watchedSection != null && watchedRow != null) {
+            List<Models.WatchProgress> watchedList = repo.getWatchedHistoryAnimes();
+            if (watchedList.isEmpty()) {
+                watchedSection.setVisibility(View.GONE);
+            } else {
+                watchedSection.setVisibility(View.VISIBLE);
+                watchedRow.removeAllViews();
+                for (Models.WatchProgress wp : watchedList) {
+                    watchedRow.addView(buildWatchedHistoryCard(repo, wp));
+                }
             }
         }
 
@@ -1397,6 +1433,86 @@ public class MainActivity extends AppCompatActivity {
         return " • " + speed + " • ~" + eta + " restantes";
     }
 
+
+    private View buildWatchedHistoryCard(LibraryRepository repo, Models.WatchProgress wp) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 12));
+        int w = UiStyles.dp(this, 138);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(UiStyles.dp(this, 10));
+        card.setLayoutParams(lp);
+
+        FrameLayout imgBox = new FrameLayout(this);
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackgroundColor(UiStyles.COLOR_ELEVATED);
+        imgBox.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 182)));
+        String thumb = wp.thumbnail;
+        if (thumb == null || !thumb.startsWith("http")) {
+            Models.AnimeItem localA = repo.getAnime(wp.animeSlug);
+            if (localA != null && localA.coverUrl != null) thumb = localA.coverUrl;
+        }
+        if (thumb != null && thumb.startsWith("http")) {
+            Glide.with(this).load(thumb).into(iv);
+        }
+
+        boolean finished = wp.durationMs > 0 && wp.positionMs >= wp.durationMs * 0.90;
+        TextView epBadge = new TextView(this);
+        epBadge.setText("S" + wp.seasonNum + " Ép." + wp.episodeNum + (finished ? " ✓" : ""));
+        epBadge.setTextColor(finished ? Color.parseColor("#4ADE80") : Color.WHITE);
+        epBadge.setTextSize(10.5f);
+        epBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        epBadge.setPadding(UiStyles.dp(this, 6), UiStyles.dp(this, 3), UiStyles.dp(this, 6), UiStyles.dp(this, 3));
+        epBadge.setBackground(UiStyles.roundedBg(this, Color.parseColor("#CC05070B"), UiStyles.COLOR_BORDER, 6));
+        FrameLayout.LayoutParams ebLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        ebLp.setMargins(UiStyles.dp(this, 6), 0, 0, UiStyles.dp(this, 6));
+        imgBox.addView(epBadge, ebLp);
+
+        TextView rmBtn = new TextView(this);
+        rmBtn.setText("✕");
+        rmBtn.setTextColor(Color.WHITE);
+        rmBtn.setTextSize(11f);
+        rmBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        rmBtn.setPadding(UiStyles.dp(this, 7), UiStyles.dp(this, 3), UiStyles.dp(this, 7), UiStyles.dp(this, 3));
+        rmBtn.setBackground(UiStyles.roundedBg(this, Color.parseColor("#AA05070B"), UiStyles.COLOR_BORDER, 8));
+        FrameLayout.LayoutParams rmLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        rmLp.setMargins(0, UiStyles.dp(this, 6), UiStyles.dp(this, 6), 0);
+        rmBtn.setOnClickListener(v -> {
+            repo.clearWatchHistoryForAnime(wp.animeSlug);
+            refreshLibraryUi();
+            Toast.makeText(this, "Retiré de l'historique", Toast.LENGTH_SHORT).show();
+        });
+        imgBox.addView(rmBtn, rmLp);
+        card.addView(imgBox);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(wp.animeTitle != null && !wp.animeTitle.isEmpty() ? wp.animeTitle : wp.animeSlug);
+        tvTitle.setTextColor(UiStyles.COLOR_TEXT);
+        tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tvTitle.setTextSize(12.5f);
+        tvTitle.setMaxLines(2);
+        tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+        int p = UiStyles.dp(this, 8);
+        tvTitle.setPadding(p, p, p, p);
+        card.addView(tvTitle);
+
+        final String finalThumb = thumb;
+        card.setOnClickListener(v -> {
+            if (repo.getAnime(wp.animeSlug) != null) {
+                Intent i = new Intent(this, AnimeDetailActivity.class);
+                i.putExtra("anime_slug", wp.animeSlug);
+                startActivity(i);
+            } else {
+                Models.SearchResult sr = new Models.SearchResult();
+                sr.slug = wp.animeSlug;
+                sr.title = wp.animeTitle != null ? wp.animeTitle : wp.animeSlug;
+                sr.coverUrl = finalThumb;
+                DownloadPickerHelper.resolveAndShowOptionsFromSearch(this, sr);
+            }
+        });
+        return card;
+    }
 
     private View buildWatchlistCard(LibraryRepository repo, Models.AnimeItem wa) {
         LinearLayout card = new LinearLayout(this);
