@@ -1261,7 +1261,7 @@ public class MainActivity extends AppCompatActivity {
         btnSaveServer.setTextColor(UiStyles.COLOR_TEXT);
         btnSaveServer.setGravity(Gravity.CENTER);
         btnSaveServer.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
-        btnSaveServer.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ACCENT, UiStyles.COLOR_BORDER, 10));
+        btnSaveServer.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
         btnSaveServer.setOnClickListener(v -> {
             String u = etServerUrl.getText().toString().trim();
             repo.setServerUrl(u);
