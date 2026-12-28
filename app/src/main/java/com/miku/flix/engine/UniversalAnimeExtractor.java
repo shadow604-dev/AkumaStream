@@ -163,7 +163,8 @@ public class UniversalAnimeExtractor {
                     if ((directRes.title == null || directRes.title.isEmpty()) && sr.title != null) {
                         directRes.title = sr.title;
                     }
-                    putCachedResolved(sr, directRes);
+                    String k = cacheKeyFor(sr);
+                    if (!k.isEmpty()) RESOLVED_CACHE.put(k, new CachedResolved(directRes));
                     return directRes;
                 }
             } catch (Exception ignored) {
