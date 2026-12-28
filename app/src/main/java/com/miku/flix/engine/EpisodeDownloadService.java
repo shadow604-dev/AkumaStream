@@ -52,12 +52,21 @@ public class EpisodeDownloadService extends Service {
     private static final ConcurrentLinkedQueue<String> QUEUE = new ConcurrentLinkedQueue<>();
     private static final AtomicBoolean WORKER_RUNNING = new AtomicBoolean(false);
 
-    private final OkHttpClient http = new OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .build();
+    private final OkHttpClient http = createOptimizedHttpClient();
+
+    private static OkHttpClient createOptimizedHttpClient() {
+        okhttp3.Dispatcher dispatcher = new okhttp3.Dispatcher();
+        dispatcher.setMaxRequests(40);
+        dispatcher.setMaxRequestsPerHost(16);
+        return new OkHttpClient.Builder()
+                .dispatcher(dispatcher)
+                .connectionPool(new okhttp3.ConnectionPool(16, 2, TimeUnit.MINUTES))
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .build();
+    }
 
     public static class DownloadStats {
         public final long bytesPerSec;
@@ -162,17 +171,48 @@ public class EpisodeDownloadService extends Service {
 
     private void processQueueLoop() {
         LibraryRepository repo = LibraryRepository.get(this);
+        ExecutorService epPool = Executors.newFixedThreadPool(2);
         try {
-            String epId;
-            while ((epId = QUEUE.poll()) != null) {
+            List<Future<?>> running = new ArrayList<>();
+            while (true) {
+                String epId = QUEUE.poll();
+                if (epId == null) {
+                    if (running.isEmpty()) break;
+                    boolean anyDone = false;
+                    for (int i = running.size() - 1; i >= 0; i--) {
+                        if (running.get(i).isDone()) {
+                            running.remove(i);
+                            anyDone = true;
+                        }
+                    }
+                    if (!anyDone) {
+                        try {
+                            Thread.sleep(150);
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                    continue;
+                }
                 Models.EpisodeItem ep = repo.getEpisodeById(epId);
                 if (isCancelled(repo, ep)) continue;
                 if ("READY".equals(ep.status) && ep.localPath != null && new File(ep.localPath).exists()) {
                     continue;
                 }
-                downloadSingleEpisode(repo, ep);
+                running.add(epPool.submit(() -> downloadSingleEpisode(repo, ep)));
+                while (running.size() >= 2) {
+                    for (int i = running.size() - 1; i >= 0; i--) {
+                        if (running.get(i).isDone()) running.remove(i);
+                    }
+                    if (running.size() >= 2) {
+                        try {
+                            Thread.sleep(150);
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                }
             }
         } finally {
+            epPool.shutdownNow();
             WORKER_RUNNING.set(false);
             broadcastUpdate();
             stopForeground(true);
@@ -191,15 +231,26 @@ public class EpisodeDownloadService extends Service {
 
         try {
             checkCancelled(repo, ep);
-            File finalFile = tryDownloadViaServerBridge(repo, ep, animeDir, label);
-            if (finalFile == null) {
-                checkCancelled(repo, ep);
+            File finalFile = null;
+            Exception localErr = null;
+            try {
                 UniversalAnimeExtractor.StreamTarget target = UniversalAnimeExtractor.resolveEpisodeStream(this, ep);
                 checkCancelled(repo, ep);
                 if (target.isHls) {
                     finalFile = downloadHlsToLocalFile(repo, ep, target, animeDir, label);
                 } else {
                     finalFile = downloadProgressiveMp4(repo, ep, target, animeDir, label);
+                }
+            } catch (DownloadCancelledException cancelled) {
+                throw cancelled;
+            } catch (Exception ex) {
+                localErr = ex;
+            }
+            if (finalFile == null) {
+                checkCancelled(repo, ep);
+                finalFile = tryDownloadViaServerBridge(repo, ep, animeDir, label);
+                if (finalFile == null && localErr != null) {
+                    throw localErr;
                 }
             }
             checkCancelled(repo, ep);
@@ -326,8 +377,8 @@ public class EpisodeDownloadService extends Service {
             long startMs = System.currentTimeMillis();
 
             try (InputStream is = r.body().byteStream();
-                 BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 262144)) {
-                byte[] buf = new byte[65536];
+                 BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 524288)) {
+                byte[] buf = new byte[131072];
                 int n;
                 while ((n = is.read(buf)) != -1) {
                     checkCancelled(repo, ep);
@@ -416,39 +467,30 @@ public class EpisodeDownloadService extends Service {
         if (initMapUrl != null) {
             File partFile = new File(animeDir, baseName + ".mp4.part");
             File destFile = new File(animeDir, baseName + ".mp4");
-            ExecutorService pool = Executors.newFixedThreadPool(4);
-            try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 524288)) {
+            ExecutorService pool = Executors.newFixedThreadPool(10);
+            try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(partFile), 1048576)) {
                 bos.write(fetchBytes(initMapUrl, target.referer));
                 int totalSegs = segmentUrls.size();
                 long writtenBytes = 0;
                 long lastBroadcast = 0;
                 long startMs = System.currentTimeMillis();
-                for (int base = 0; base < totalSegs; base += 4) {
+                final int window = 16;
+                List<Future<byte[]>> windowFutures = new ArrayList<>(totalSegs);
+                int nextSubmit = 0;
+                while (nextSubmit < Math.min(totalSegs, window)) {
+                    windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
+                    nextSubmit++;
+                }
+                for (int i = 0; i < totalSegs; i++) {
                     checkCancelled(repo, ep);
-                    int batchEnd = Math.min(totalSegs, base + 4);
-                    List<Future<byte[]>> futures = new ArrayList<>(batchEnd - base);
-                    for (int i = base; i < batchEnd; i++) {
-                        final int segIndex = i;
-                        final String segUrl = segmentUrls.get(i);
-                        final byte[] keyRef = aesKey;
-                        final byte[] ivRef = customIv;
-                        futures.add(pool.submit((Callable<byte[]>) () -> {
-                            byte[] raw = fetchBytesWithRetry(segUrl, target.referer, 3);
-                            if (keyRef != null && keyRef.length == 16) {
-                                byte[] iv = ivRef != null ? ivRef : buildSequenceIv(segIndex);
-                                Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-                                cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyRef, "AES"), new IvParameterSpec(iv));
-                                return cipher.doFinal(raw);
-                            }
-                            return raw;
-                        }));
+                    byte[] segData = windowFutures.get(i).get();
+                    if (nextSubmit < totalSegs) {
+                        windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
+                        nextSubmit++;
                     }
-                    for (Future<byte[]> fut : futures) {
-                        byte[] segData = fut.get();
-                        bos.write(segData);
-                        writtenBytes += segData.length;
-                    }
-                    int doneCount = batchEnd;
+                    bos.write(segData);
+                    writtenBytes += segData.length;
+                    int doneCount = i + 1;
                     int pct = Math.min(99, Math.max(2, (doneCount * 100) / totalSegs));
                     long now = System.currentTimeMillis();
                     if (now - lastBroadcast > 500 || doneCount == totalSegs) {
@@ -484,47 +526,36 @@ public class EpisodeDownloadService extends Service {
         StringBuilder localM3u8 = new StringBuilder();
         localM3u8.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:15\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n");
 
-        ExecutorService pool = Executors.newFixedThreadPool(4);
+        ExecutorService pool = Executors.newFixedThreadPool(10);
         long writtenBytes = 0;
         try {
             int totalSegs = segmentUrls.size();
             long lastBroadcast = 0;
             long startMs = System.currentTimeMillis();
-            for (int base = 0; base < totalSegs; base += 4) {
+            final int window = 16;
+            List<Future<byte[]>> windowFutures = new ArrayList<>(totalSegs);
+            int nextSubmit = 0;
+            while (nextSubmit < Math.min(totalSegs, window)) {
+                windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
+                nextSubmit++;
+            }
+            for (int segIdx = 0; segIdx < totalSegs; segIdx++) {
                 checkCancelled(repo, ep);
-                int batchEnd = Math.min(totalSegs, base + 4);
-                List<Future<byte[]>> futures = new ArrayList<>(batchEnd - base);
-                for (int i = base; i < batchEnd; i++) {
-                    final int segIndex = i;
-                    final String segUrl = segmentUrls.get(i);
-                    final byte[] keyRef = aesKey;
-                    final byte[] ivRef = customIv;
-                    futures.add(pool.submit((Callable<byte[]>) () -> {
-                        byte[] raw = fetchBytesWithRetry(segUrl, target.referer, 3);
-                        if (keyRef != null && keyRef.length == 16) {
-                            byte[] iv = ivRef != null ? ivRef : buildSequenceIv(segIndex);
-                            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-                            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyRef, "AES"), new IvParameterSpec(iv));
-                            return cipher.doFinal(raw);
-                        }
-                        return raw;
-                    }));
+                byte[] segData = windowFutures.get(segIdx).get();
+                if (nextSubmit < totalSegs) {
+                    windowFutures.add(submitHlsSegmentTask(pool, nextSubmit, segmentUrls.get(nextSubmit), aesKey, customIv, target.referer));
+                    nextSubmit++;
                 }
-
-                for (int j = 0; j < futures.size(); j++) {
-                    int segIdx = base + j;
-                    byte[] segData = futures.get(j).get();
-                    String segFileName = String.format(Locale.US, "seg_%05d.ts", segIdx);
-                    File segFile = new File(hlsDir, segFileName);
-                    try (FileOutputStream fos = new FileOutputStream(segFile)) {
-                        fos.write(segData);
-                    }
-                    writtenBytes += segData.length;
-                    localM3u8.append(segmentExtInf.get(segIdx)).append("\n");
-                    localM3u8.append(segFileName).append("\n");
+                String segFileName = String.format(Locale.US, "seg_%05d.ts", segIdx);
+                File segFile = new File(hlsDir, segFileName);
+                try (FileOutputStream fos = new FileOutputStream(segFile)) {
+                    fos.write(segData);
                 }
+                writtenBytes += segData.length;
+                localM3u8.append(segmentExtInf.get(segIdx)).append("\n");
+                localM3u8.append(segFileName).append("\n");
 
-                int doneCount = batchEnd;
+                int doneCount = segIdx + 1;
                 int pct = Math.min(99, Math.max(2, (doneCount * 100) / totalSegs));
                 long now = System.currentTimeMillis();
                 if (now - lastBroadcast > 500 || doneCount == totalSegs) {
@@ -636,6 +667,19 @@ public class EpisodeDownloadService extends Service {
             }
             return r.body().string();
         }
+    }
+
+    private Future<byte[]> submitHlsSegmentTask(ExecutorService pool, int segIndex, String segUrl, byte[] keyRef, byte[] ivRef, String referer) {
+        return pool.submit(() -> {
+            byte[] raw = fetchBytesWithRetry(segUrl, referer, 3);
+            if (keyRef != null && keyRef.length == 16) {
+                byte[] iv = ivRef != null ? ivRef : buildSequenceIv(segIndex);
+                Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+                cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyRef, "AES"), new IvParameterSpec(iv));
+                return cipher.doFinal(raw);
+            }
+            return raw;
+        });
     }
 
     private byte[] fetchBytesWithRetry(String url, String referer, int attempts) throws Exception {
