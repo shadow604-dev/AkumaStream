@@ -826,7 +826,7 @@ public class DownloadPickerHelper {
                 "▶ Lancement du streaming...",
                 resolved.title + " • S" + ss.seasonNum + " Ép." + epNum + " (" + lang.toUpperCase(Locale.ROOT) + ")"
         );
-        EXEC.execute(() -> {
+        new Thread(() -> {
             try {
                 UniversalAnimeExtractor.StreamTarget target = UniversalAnimeExtractor.resolveEpisodeStream(activity, ep);
                 activity.runOnUiThread(() -> {
@@ -851,7 +851,7 @@ public class DownloadPickerHelper {
                     Toast.makeText(activity, "❌ Streaming impossible : " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
-        });
+        }, "StreamResolve").start();
     }
 
     private static List<Integer> parseEpisodeRange(String raw, int maxEp) {
