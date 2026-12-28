@@ -690,7 +690,7 @@ public class MainActivity extends AppCompatActivity {
                 if (pendingSearch != null) mainHandler.removeCallbacks(pendingSearch);
                 final String q = s.toString();
                 pendingSearch = () -> triggerCatalogSearch(q);
-                mainHandler.postDelayed(pendingSearch, 250);
+                mainHandler.postDelayed(pendingSearch, 400);
             }
             @Override public void afterTextChanged(Editable s) {}
         });
@@ -764,15 +764,22 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private final java.util.concurrent.atomic.AtomicInteger searchSeq = new java.util.concurrent.atomic.AtomicInteger(0);
+
     private void triggerCatalogSearch(String q) {
         final String trimmed = q == null ? "" : q.trim();
+        final int mySeq = searchSeq.incrementAndGet();
         lastSearchQuery = trimmed;
         searchSectionLabel.setText(trimmed.isEmpty() && "ALL".equals(activeSearchFilter)
                 ? "🔥 Animés populaires — appuie sur une affiche pour télécharger"
                 : "🔎 Recherche multi-sources" + (trimmed.isEmpty() ? "" : " pour « " + trimmed + " »") + "...");
         searchExec.execute(() -> {
+            if (mySeq != searchSeq.get()) return;
             List<Models.SearchResult> res = AnimeSearchEngine.searchAnimes(this, trimmed, activeSearchFilter);
-            mainHandler.post(() -> renderSearchResults(trimmed, res));
+            mainHandler.post(() -> {
+                if (mySeq != searchSeq.get()) return;
+                renderSearchResults(trimmed, res);
+            });
         });
     }
 

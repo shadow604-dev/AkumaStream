@@ -315,7 +315,7 @@ public class AnimeSearchEngine {
         combined.addAll(partial);
 
         // Complément en direct via Anime-Sama pour les séries/animés absents de FRAnime
-        if (q.length() >= 2 && ("ALL".equalsIgnoreCase(fm) || "VF".equalsIgnoreCase(fm) || "VOSTFR".equalsIgnoreCase(fm))) {
+        if (q.length() >= 3 && ("ALL".equalsIgnoreCase(fm) || "VF".equalsIgnoreCase(fm) || "VOSTFR".equalsIgnoreCase(fm))) {
             List<Models.SearchResult> asOnline = searchAnimeSamaOnline(ctx, q, 12);
             for (Models.SearchResult a : asOnline) {
                 if (!seen.containsKey(a.slug)) {
