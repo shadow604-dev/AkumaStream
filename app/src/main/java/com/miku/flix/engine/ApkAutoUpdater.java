@@ -88,9 +88,7 @@ public class ApkAutoUpdater {
         }
         lastAutoCheckMs = now;
 
-        final String serverBase = LibraryRepository.get(activity).getServerUrl();
-        final boolean useCustomServer = !serverBase.isEmpty();
-        final String versionUrl = useCustomServer ? (serverBase + "/api/mikuflix/version") : GITHUB_VERSION_URL;
+        final String versionUrl = GITHUB_VERSION_URL;
 
         final int localCode = getInstalledVersionCode(activity);
         final String localName = getInstalledVersionName(activity);
@@ -114,20 +112,13 @@ public class ApkAutoUpdater {
                         return;
                     }
                     JSONObject obj = new JSONObject(resp.body().string());
-                    if (useCustomServer && !obj.optBoolean("ok", false)) return;
                     if (!obj.has("version_code")) return;
 
                     int remoteCode = obj.optInt("version_code", 1);
                     String remoteName = obj.optString("version_name", localName);
                     long sizeBytes = obj.optLong("size_bytes", 0L);
-                    String fullDlUrl;
-                    if (useCustomServer) {
-                        String dlPath = obj.optString("download_path", "/mikuflix.apk");
-                        fullDlUrl = dlPath.startsWith("http") ? dlPath : (serverBase + (dlPath.startsWith("/") ? dlPath : ("/" + dlPath)));
-                    } else {
-                        String dlPath = obj.optString("download_url", "");
-                        fullDlUrl = dlPath.startsWith("http") ? dlPath : GITHUB_APK_URL;
-                    }
+                    String dlPath = obj.optString("download_url", "");
+                    String fullDlUrl = dlPath.startsWith("http") ? dlPath : GITHUB_APK_URL;
 
                     if (remoteCode > localCode) {
                         if (!manualTrigger && remoteCode == dismissedVersionCodeSession) {

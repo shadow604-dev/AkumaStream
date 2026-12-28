@@ -19,6 +19,7 @@ public class LibraryRepository extends SQLiteOpenHelper {
     private static final String DB_NAME = "mikuflix_local.db";
     private static final int DB_VERSION = 2;
     private static final String PREFS_NAME = "mikuflix_prefs";
+    private static final String DEFAULT_SERVER_URL = "http://shadow604.ddns.net:5000";
 
     private static LibraryRepository instance;
     private final Context appContext;
@@ -96,13 +97,13 @@ public class LibraryRepository extends SQLiteOpenHelper {
     }
 
     public String getServerUrl() {
-        String u = prefs().getString("server_url", "");
-        if (u == null || u.trim().isEmpty()) return "";
+        String u = prefs().getString("server_url", DEFAULT_SERVER_URL);
+        if (u == null || u.trim().isEmpty()) return DEFAULT_SERVER_URL;
         return u.trim().replaceAll("/+$", "");
     }
 
     public void setServerUrl(String url) {
-        prefs().edit().putString("server_url", url == null ? "" : url.trim().replaceAll("/+$", "")).apply();
+        prefs().edit().putString("server_url", url == null ? DEFAULT_SERVER_URL : url.trim().replaceAll("/+$", "")).apply();
     }
 
     public int getPreferredQualityHeight() {
