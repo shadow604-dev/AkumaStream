@@ -379,6 +379,8 @@ public class AnimeSearchEngine {
         return null;
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, int[]> AS_COUNT_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static List<Models.SearchResult> searchAnimeSamaOnline(Context ctx, String query, int limit) {
         List<Models.SearchResult> out = new ArrayList<>();
         try {
@@ -420,7 +422,69 @@ public class AnimeSearchEngine {
                 sr.status = "Anime-Sama";
                 sr.aliases.add(title);
                 sr.aliases.add(slug.replace("-", " "));
+                int[] cachedCounts = AS_COUNT_CACHE.get(slug);
+                if (cachedCounts != null) {
+                    sr.seasonsCount = cachedCounts[0];
+                    sr.totalEpisodes = cachedCounts[1];
+                }
                 out.add(sr);
+            }
+
+            // Enrichir en parallèle le nombre de saisons et d'épisodes pour les cartes Anime-Sama non encore en cache
+            List<Models.SearchResult> toProbe = new ArrayList<>();
+            for (Models.SearchResult sr : out) {
+                if (sr.seasonsCount == 0 && sr.totalEpisodes == 0) toProbe.add(sr);
+            }
+            if (!toProbe.isEmpty()) {
+                java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+                List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
+                for (Models.SearchResult sr : toProbe) {
+                    futures.add(pool.submit(() -> {
+                        try {
+                            Request catReq = new Request.Builder()
+                                    .url(sr.directUrl)
+                                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                                    .header("Referer", "https://anime-sama.tv/")
+                                    .build();
+                            String catHtml = null;
+                            try (Response cr = HTTP.newCall(catReq).execute()) {
+                                if (cr.isSuccessful() && cr.body() != null) catHtml = cr.body().string();
+                            }
+                            if (catHtml == null && ctx != null) {
+                                catHtml = WebViewFetcher.fetchText(ctx, sr.directUrl, "https://anime-sama.tv/", 5);
+                            }
+                            if (catHtml == null) return;
+                            java.util.Set<String> sParts = new java.util.LinkedHashSet<>();
+                            java.util.regex.Matcher mp = java.util.regex.Pattern.compile(
+                                    "panneauAnime\\s*\\(\\s*[\"'][^\"']+[\"']\\s*,\\s*[\"']([^\"']+)[\"']\\s*\\)"
+                            ).matcher(catHtml);
+                            while (mp.find()) {
+                                String p = mp.group(1).trim().toLowerCase(Locale.ROOT);
+                                if (p.startsWith("http") || !p.contains("/")) continue;
+                                String sp = p.split("/")[0].trim();
+                                if (sp.contains("film") || sp.contains("oav") || sp.contains("scan") || sp.equals("url")) continue;
+                                sParts.add(sp);
+                            }
+                            int totalEp = 0;
+                            for (String sp : sParts) {
+                                int cnt = UniversalAnimeExtractor.probeAnimeSamaEpisodeCount(ctx, "anime-sama.tv", sr.slug, sp, "vostfr");
+                                if (cnt <= 0) cnt = UniversalAnimeExtractor.probeAnimeSamaEpisodeCount(ctx, "anime-sama.tv", sr.slug, sp, "vf");
+                                totalEp += cnt;
+                            }
+                            sr.seasonsCount = sParts.size();
+                            sr.totalEpisodes = totalEp;
+                            if (sr.seasonsCount > 0 || sr.totalEpisodes > 0) {
+                                AS_COUNT_CACHE.put(sr.slug, new int[]{sr.seasonsCount, sr.totalEpisodes});
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }));
+                }
+                pool.shutdown();
+                try {
+                    pool.awaitTermination(5, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
             }
         } catch (Exception ignored) {
         }

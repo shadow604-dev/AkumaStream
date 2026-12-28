@@ -607,7 +607,7 @@ public class UniversalAnimeExtractor {
         }
     }
 
-    private static int probeAnimeSamaEpisodeCount(Context ctx, String domain, String slug, String sPart, String lang) throws Exception {
+    public static int probeAnimeSamaEpisodeCount(Context ctx, String domain, String slug, String sPart, String lang) throws Exception {
         String base = "https://" + domain + "/catalogue/" + slug + "/" + sPart + "/" + lang + "/";
         String js = httpGet(ctx, base + "episodes.js", base, false);
         if (js == null || !js.contains("var eps")) {
