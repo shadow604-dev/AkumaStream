@@ -31,6 +31,9 @@ public class DiscordAuthDialog {
             .readTimeout(12, TimeUnit.SECONDS)
             .build();
 
+    private static AlertDialog activeDialog;
+    private static Runnable activeCallback;
+
     public static void ensureLoggedIn(Activity activity, Runnable onAuthenticated) {
         LibraryRepository repo = LibraryRepository.get(activity);
         if (repo.isLoggedIn()) {
@@ -97,7 +100,15 @@ public class DiscordAuthDialog {
         }
 
         final AtomicBoolean polling = new AtomicBoolean(false);
-        dlg.setOnDismissListener(d -> polling.set(false));
+        activeDialog = dlg;
+        activeCallback = onAuthenticated;
+        dlg.setOnDismissListener(d -> {
+            polling.set(false);
+            if (activeDialog == dlg) {
+                activeDialog = null;
+                activeCallback = null;
+            }
+        });
 
         btnLogin.setOnClickListener(v -> {
             String base = LibraryRepository.get(activity).getServerUrl();
@@ -182,5 +193,28 @@ public class DiscordAuthDialog {
         });
 
         dlg.show();
+    }
+
+    public static void handleAuthDeepLink(Activity activity, Uri data) {
+        if (data == null || !"akumastream".equals(data.getScheme()) || !"auth".equals(data.getHost())) return;
+        String tok = data.getQueryParameter("token");
+        if (tok == null || tok.isEmpty()) return;
+        String uid = data.getQueryParameter("uid");
+        String uname = data.getQueryParameter("uname");
+        String av = data.getQueryParameter("av");
+        LibraryRepository.get(activity).setAuthUser(tok, uid != null ? uid : "", uname != null ? uname : "Discord", av != null ? av : "");
+        AlertDialog d = activeDialog;
+        Runnable cb = activeCallback;
+        activeDialog = null;
+        activeCallback = null;
+        if (d != null && d.isShowing()) {
+            try {
+                d.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
+        Toast.makeText(activity, "✅ Connecté : " + (uname != null ? uname : "Discord"), Toast.LENGTH_SHORT).show();
+        ProgressSyncManager.syncInBackground(activity, cb);
+        if (cb != null) cb.run();
     }
 }

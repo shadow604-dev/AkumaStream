@@ -227,6 +227,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleSharedIntent(Intent intent) {
+        if (intent != null && intent.getData() != null && "akumastream".equals(intent.getData().getScheme())) {
+            DiscordAuthDialog.handleAuthDeepLink(this, intent.getData());
+            intent.setData(null);
+            return;
+        }
         if (intent != null && intent.hasExtra("open_tab")) {
             int t = intent.getIntExtra("open_tab", -1);
             intent.removeExtra("open_tab");
