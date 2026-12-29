@@ -207,14 +207,16 @@ public class DiscordAuthDialog {
         Runnable cb = activeCallback;
         activeDialog = null;
         activeCallback = null;
-        if (d != null && d.isShowing()) {
-            try {
-                d.dismiss();
-            } catch (Exception ignored) {
+        activity.runOnUiThread(() -> {
+            if (d != null && d.isShowing()) {
+                try {
+                    d.dismiss();
+                } catch (Exception ignored) {
+                }
             }
-        }
-        Toast.makeText(activity, "✅ Connecté : " + (uname != null ? uname : "Discord"), Toast.LENGTH_SHORT).show();
-        ProgressSyncManager.syncInBackground(activity, cb);
-        if (cb != null) cb.run();
+            Toast.makeText(activity, "✅ Connecté : " + (uname != null ? uname : "Discord"), Toast.LENGTH_SHORT).show();
+            ProgressSyncManager.syncInBackground(activity, cb);
+            if (cb != null) cb.run();
+        });
     }
 }

@@ -65,7 +65,9 @@ public class ProgressSyncManager {
                         if (resp.isSuccessful() && resp.body() != null) {
                             repo.markAllProgressSynced();
                             applyServerItems(repo, new JSONObject(resp.body().string()).optJSONArray("items"));
-                            if (onDoneMainCallback != null) onDoneMainCallback.run();
+                            if (onDoneMainCallback != null) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(onDoneMainCallback);
+            }
                             return;
                         }
                     }
@@ -123,7 +125,9 @@ public class ProgressSyncManager {
             } catch (Exception ignored) {
                 // Mode hors-ligne : la progression locale reste en dirty_sync=1 et sera synchronisée plus tard
             }
-            if (onDoneMainCallback != null) onDoneMainCallback.run();
+            if (onDoneMainCallback != null) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(onDoneMainCallback);
+            }
         });
     }
 
