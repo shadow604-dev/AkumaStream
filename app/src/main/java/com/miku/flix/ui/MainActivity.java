@@ -84,6 +84,9 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout downloadsTabEmpty;
     private TextView btnCancelAllDownloads;
     private TextView downloadsTabCountBadge;
+    private ImageView topAvatarView;
+    private TextView topUsernameView;
+    private LinearLayout topProfilePill;
 
     // Vues Onglet Bibliothèque
     private LinearLayout downloadsSection;
@@ -182,7 +185,9 @@ public class MainActivity extends AppCompatActivity {
         ApkAutoUpdater.checkForUpdate(this, false);
         preloadInBackground();
         DiscordAuthDialog.ensureLoggedIn(this, () -> {
+            refreshTopProfilePill();
             com.miku.flix.data.ProgressSyncManager.syncInBackground(this, () -> runOnUiThread(() -> {
+                refreshTopProfilePill();
                 refreshLibraryUi();
                 refreshSearchStars();
                 refreshSettingsStats();
@@ -306,15 +311,30 @@ public class MainActivity extends AppCompatActivity {
         logo.setTypeface(Typeface.DEFAULT_BOLD);
         topBar.addView(logo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView btnPaste = new TextView(this);
-        btnPaste.setText("🔗 Ajouter un lien");
-        btnPaste.setTextColor(UiStyles.COLOR_TEXT);
-        btnPaste.setTextSize(12.5f);
-        btnPaste.setTypeface(Typeface.DEFAULT_BOLD);
-        btnPaste.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 8), UiStyles.dp(this, 12), UiStyles.dp(this, 8));
-        btnPaste.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
-        btnPaste.setOnClickListener(v -> DownloadPickerHelper.showPasteUrlDialog(this));
-        topBar.addView(btnPaste);
+        topProfilePill = new LinearLayout(this);
+        topProfilePill.setOrientation(LinearLayout.HORIZONTAL);
+        topProfilePill.setGravity(Gravity.CENTER_VERTICAL);
+        topProfilePill.setPadding(UiStyles.dp(this, 8), UiStyles.dp(this, 5), UiStyles.dp(this, 12), UiStyles.dp(this, 5));
+        topProfilePill.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 20));
+        topProfilePill.setOnClickListener(v -> switchTab(TAB_SETTINGS));
+
+        topAvatarView = new ImageView(this);
+        int avSize = UiStyles.dp(this, 26);
+        LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(avSize, avSize);
+        avLp.setMarginEnd(UiStyles.dp(this, 8));
+        topProfilePill.addView(topAvatarView, avLp);
+
+        topUsernameView = new TextView(this);
+        topUsernameView.setTextColor(UiStyles.COLOR_TEXT);
+        topUsernameView.setTextSize(12.5f);
+        topUsernameView.setTypeface(Typeface.DEFAULT_BOLD);
+        topUsernameView.setMaxLines(1);
+        topUsernameView.setEllipsize(TextUtils.TruncateAt.END);
+        topUsernameView.setMaxWidth(UiStyles.dp(this, 140));
+        topProfilePill.addView(topUsernameView);
+
+        topBar.addView(topProfilePill);
+        refreshTopProfilePill();
 
         root.addView(topBar);
 
@@ -1359,10 +1379,12 @@ public class MainActivity extends AppCompatActivity {
         btnLogout.setBackground(UiStyles.roundedBg(this, Color.parseColor("#3B1219"), Color.parseColor("#7F1D1D"), 10));
         btnLogout.setOnClickListener(v -> {
             repo.clearAuth();
+            refreshTopProfilePill();
             tvAccName.setText("Non connecté");
             DiscordAuthDialog.showLoginRequired(this, () -> {
                 String n = repo.getAuthUsername();
                 tvAccName.setText("Connecté en tant que : " + (n.isEmpty() ? "Discord" : n));
+                refreshTopProfilePill();
                 refreshLibraryUi();
                 refreshSearchStars();
                 refreshSettingsStats();
@@ -1385,6 +1407,28 @@ public class MainActivity extends AppCompatActivity {
         return card;
     }
 
+
+    private void refreshTopProfilePill() {
+        if (topProfilePill == null || topAvatarView == null || topUsernameView == null) return;
+        LibraryRepository repo = LibraryRepository.get(this);
+        if (!repo.isLoggedIn()) {
+            topUsernameView.setText("Discord");
+            topAvatarView.setVisibility(View.GONE);
+            return;
+        }
+        String uname = repo.getAuthUsername();
+        topUsernameView.setText(uname != null && !uname.isEmpty() ? uname : "Discord");
+        String av = repo.getAuthAvatarUrl();
+        if (av != null && av.startsWith("http")) {
+            if (av.contains("/a_") && av.contains(".png")) {
+                av = av.replace(".png", ".gif");
+            }
+            topAvatarView.setVisibility(View.VISIBLE);
+            Glide.with(this).load(av).circleCrop().into(topAvatarView);
+        } else {
+            topAvatarView.setVisibility(View.GONE);
+        }
+    }
 
     private void refreshSettingsStats() {
         if (tvSettingsVersion == null || tvSettingsStorage == null) return;
