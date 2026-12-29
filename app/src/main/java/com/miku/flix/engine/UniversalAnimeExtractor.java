@@ -549,6 +549,7 @@ public class UniversalAnimeExtractor {
             while (m.find()) {
                 String label = m.group(1).trim();
                 String path = m.group(2).trim();
+                if ("nom".equalsIgnoreCase(label) || "url".equalsIgnoreCase(path)) continue;
                 if (path.startsWith("http") || !path.contains("/")) continue;
                 String[] parts = path.split("/");
                 if (parts.length < 2) continue;

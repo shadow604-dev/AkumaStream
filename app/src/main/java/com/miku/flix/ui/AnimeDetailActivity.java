@@ -242,7 +242,11 @@ public class AnimeDetailActivity extends AppCompatActivity {
         Map<Integer, String> seasonsMap = new LinkedHashMap<>();
         Set<String> availableLangs = new LinkedHashSet<>();
         for (Models.EpisodeItem ep : allEps) {
-            seasonsMap.putIfAbsent(ep.seasonNum, ep.seasonName != null ? ep.seasonName : ("Saison " + ep.seasonNum));
+            String sLabel = ep.seasonName != null ? ep.seasonName.trim() : "";
+            if (sLabel.isEmpty() || "nom".equalsIgnoreCase(sLabel)) {
+                sLabel = "Saison " + ep.seasonNum;
+            }
+            seasonsMap.putIfAbsent(ep.seasonNum, sLabel);
             availableLangs.add(ep.language.toLowerCase(Locale.ROOT));
         }
         if (seasonsMap.isEmpty()) return;
