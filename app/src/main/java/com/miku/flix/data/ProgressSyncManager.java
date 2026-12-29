@@ -114,7 +114,7 @@ public class ProgressSyncManager {
                                 String sl = wo.optString("slug", "");
                                 String tl = wo.optString("title", sl);
                                 if (!sl.isEmpty() && !repo.isInWatchlist(sl)) {
-                                    repo.addToWatchlist(sl, tl, wo.optString("cover_url", ""), wo.optString("synopsis", ""), wo.optString("source_url", ""));
+                                    repo.toggleWatchlist(sl, tl, wo.optString("cover_url", ""), wo.optString("synopsis", ""), wo.optString("source_url", ""));
                                 }
                             }
                         }
