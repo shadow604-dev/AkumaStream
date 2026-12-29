@@ -90,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout downloadsSection;
     private LinearLayout downloadsContainer;
     private LinearLayout continueSection;
+    private LinearLayout continueHeroContainer;
     private LinearLayout continueRow;
     private LinearLayout watchlistSection;
     private LinearLayout watchlistRow;
@@ -105,7 +106,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout searchFilterRow;
     private String activeSearchFilter = "ALL";
     private String lastSearchQuery = "";
-    private final java.util.Map<String, TextView> searchStarButtons = new java.util.HashMap<>();
+    private final java.util.Map<String, ImageView> searchStarButtons = new java.util.HashMap<>();
     private boolean initialSearchLoaded = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService searchExec = Executors.newSingleThreadExecutor();
@@ -163,6 +164,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UiStyles.applyTheme(LibraryRepository.get(this).getAppTheme());
+        UiStyles.applySystemBars(this);
         requestNotifPermissionIfNeeded();
         setContentView(buildMainShell());
         int restoreTab = getIntent().getIntExtra("restore_tab", -1);
@@ -343,6 +345,10 @@ public class MainActivity extends AppCompatActivity {
 
         root.addView(topBar);
 
+        View topDivider = new View(this);
+        topDivider.setBackgroundColor(UiStyles.COLOR_BORDER);
+        root.addView(topDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 1)));
+
         // Conteneur central des 4 pages
         FrameLayout centerFrame = new FrameLayout(this);
         pageLibrary = buildLibraryPage();
@@ -427,10 +433,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void switchTab(int tabIndex) {
         currentTab = tabIndex;
-        pageLibrary.setVisibility(tabIndex == TAB_LIBRARY ? View.VISIBLE : View.GONE);
-        pageSearch.setVisibility(tabIndex == TAB_SEARCH ? View.VISIBLE : View.GONE);
-        pageDownloads.setVisibility(tabIndex == TAB_DOWNLOADS ? View.VISIBLE : View.GONE);
-        pageSettings.setVisibility(tabIndex == TAB_SETTINGS ? View.VISIBLE : View.GONE);
+        View[] pages = new View[]{pageLibrary, pageSearch, pageDownloads, pageSettings};
+        for (int i = 0; i < pages.length; i++) {
+            View p = pages[i];
+            if (i == tabIndex) {
+                if (p.getVisibility() != View.VISIBLE) {
+                    p.setAlpha(0.6f);
+                    p.setVisibility(View.VISIBLE);
+                    p.animate().alpha(1f).setDuration(150).start();
+                }
+            } else {
+                p.setVisibility(View.GONE);
+            }
+        }
 
         styleBottomTab(tabIndex == TAB_LIBRARY, navTabLibrary, navIconLibrary, "library", navLabelLibrary, navIndicatorLibrary);
         styleBottomTab(tabIndex == TAB_SEARCH, navTabSearch, navIconSearch, "search", navLabelSearch, navIndicatorSearch);
@@ -523,6 +538,11 @@ public class MainActivity extends AppCompatActivity {
         contHeader.setTypeface(Typeface.DEFAULT_BOLD);
         contHeader.setGravity(Gravity.CENTER_VERTICAL);
         continueSection.addView(contHeader);
+
+        continueHeroContainer = new LinearLayout(this);
+        continueHeroContainer.setOrientation(LinearLayout.VERTICAL);
+        continueHeroContainer.setPadding(0, UiStyles.dp(this, 10), 0, 0);
+        continueSection.addView(continueHeroContainer);
 
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
@@ -661,10 +681,13 @@ public class MainActivity extends AppCompatActivity {
             continueSection.setVisibility(View.GONE);
         } else {
             continueSection.setVisibility(View.VISIBLE);
+            continueHeroContainer.removeAllViews();
+            continueHeroContainer.addView(buildContinueHeroCard(repo, cont.get(0)));
             continueRow.removeAllViews();
-            for (Models.WatchProgress wp : cont) {
-                continueRow.addView(buildContinueCard(repo, wp));
+            for (int i = 1; i < cont.size(); i++) {
+                continueRow.addView(buildContinueCard(repo, cont.get(i)));
             }
+            continueRow.setVisibility(cont.size() > 1 ? View.VISIBLE : View.GONE);
         }
 
         List<Models.AnimeItem> watchlist = repo.getWatchlist();
@@ -764,17 +787,41 @@ public class MainActivity extends AppCompatActivity {
         headerBox.setOrientation(LinearLayout.VERTICAL);
         headerBox.setPadding(padH, UiStyles.dp(this, 14), padH, UiStyles.dp(this, 8));
 
+        LinearLayout searchPill = new LinearLayout(this);
+        searchPill.setOrientation(LinearLayout.HORIZONTAL);
+        searchPill.setGravity(Gravity.CENTER_VERTICAL);
+        searchPill.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 4), UiStyles.dp(this, 10), UiStyles.dp(this, 4));
+        searchPill.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_PURPLE, 14));
+
+        ImageView searchIc = UiIcons.makeIconView(this, "search", 18, UiStyles.COLOR_PURPLE);
+        LinearLayout.LayoutParams sicLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 18), UiStyles.dp(this, 18));
+        sicLp.setMarginEnd(UiStyles.dp(this, 10));
+        searchPill.addView(searchIc, sicLp);
+
         EditText searchInput = new EditText(this);
-        searchInput.setHint("Chercher un animé (ex: Cyberpunk, Solo Leveling)...");
+        searchInput.setHint("Chercher un animé (Cyberpunk, Solo Leveling...)");
         searchInput.setHintTextColor(UiStyles.COLOR_MUTED);
         searchInput.setTextColor(UiStyles.COLOR_TEXT);
         searchInput.setTextSize(14.5f);
         searchInput.setSingleLine(true);
-        searchInput.setPadding(UiStyles.dp(this, 14), UiStyles.dp(this, 12), UiStyles.dp(this, 14), UiStyles.dp(this, 12));
-        searchInput.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_PURPLE, 12));
+        searchInput.setBackground(null);
+        searchInput.setPadding(0, UiStyles.dp(this, 9), 0, UiStyles.dp(this, 9));
+        searchPill.addView(searchInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btnClear = new TextView(this);
+        btnClear.setText("✕");
+        btnClear.setTextColor(UiStyles.COLOR_MUTED);
+        btnClear.setTextSize(14f);
+        btnClear.setTypeface(Typeface.DEFAULT_BOLD);
+        btnClear.setPadding(UiStyles.dp(this, 8), UiStyles.dp(this, 4), UiStyles.dp(this, 4), UiStyles.dp(this, 4));
+        btnClear.setVisibility(View.GONE);
+        btnClear.setOnClickListener(v -> searchInput.setText(""));
+        searchPill.addView(btnClear);
+
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                btnClear.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
                 if (pendingSearch != null) mainHandler.removeCallbacks(pendingSearch);
                 final String q = s.toString();
                 pendingSearch = () -> triggerCatalogSearch(q);
@@ -782,7 +829,7 @@ public class MainActivity extends AppCompatActivity {
             }
             @Override public void afterTextChanged(Editable s) {}
         });
-        headerBox.addView(searchInput);
+        headerBox.addView(searchPill);
 
         HorizontalScrollView filterScroll = new HorizontalScrollView(this);
         filterScroll.setHorizontalScrollBarEnabled(false);
@@ -818,17 +865,17 @@ public class MainActivity extends AppCompatActivity {
         if (searchFilterRow == null) return;
         searchFilterRow.removeAllViews();
         String[][] filters = new String[][]{
-                {"🌐 Tous", "ALL"},
-                {"🇫🇷 VF", "VF"},
-                {"🇯🇵 VOSTFR", "VOSTFR"},
-                {"📺 En cours", "ONGOING"},
-                {"✅ Terminé", "FINISHED"},
-                {"⚔️ Action", "GENRE:Action"},
-                {"✨ Fantasy", "GENRE:Fantasy"},
-                {"🔥 Shonen", "GENRE:Shonen"},
-                {"🌌 Isekai", "GENRE:Isekai"},
-                {"😂 Comédie", "GENRE:Comédie"},
-                {"🎭 Drame", "GENRE:Drame"}
+                {"Tous", "ALL"},
+                {"VF", "VF"},
+                {"VOSTFR", "VOSTFR"},
+                {"En cours", "ONGOING"},
+                {"Terminé", "FINISHED"},
+                {"Action", "GENRE:Action"},
+                {"Fantasy", "GENRE:Fantasy"},
+                {"Shonen", "GENRE:Shonen"},
+                {"Isekai", "GENRE:Isekai"},
+                {"Comédie", "GENRE:Comédie"},
+                {"Drame", "GENRE:Drame"}
         };
         for (String[] f : filters) {
             final String label = f[0];
@@ -838,11 +885,11 @@ public class MainActivity extends AppCompatActivity {
             chip.setText(label);
             chip.setTextSize(12f);
             chip.setTypeface(Typeface.DEFAULT_BOLD);
-            chip.setTextColor(active ? Color.WHITE : UiStyles.COLOR_MUTED);
-            chip.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 6), UiStyles.dp(this, 12), UiStyles.dp(this, 6));
+            chip.setTextColor(active ? UiStyles.COLOR_ON_YELLOW : UiStyles.COLOR_MUTED);
+            chip.setPadding(UiStyles.dp(this, 13), UiStyles.dp(this, 7), UiStyles.dp(this, 13), UiStyles.dp(this, 7));
             chip.setBackground(UiStyles.roundedBg(this,
                     active ? UiStyles.COLOR_PURPLE : UiStyles.COLOR_CARD,
-                    active ? UiStyles.COLOR_PURPLE : UiStyles.COLOR_BORDER, 14));
+                    active ? UiStyles.COLOR_PURPLE : UiStyles.COLOR_BORDER, 16));
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cLp.setMarginEnd(UiStyles.dp(this, 8));
             chip.setOnClickListener(v -> {
@@ -864,6 +911,7 @@ public class MainActivity extends AppCompatActivity {
                 ? "Animés populaires — appuie sur une affiche pour télécharger"
                 : "Recherche multi-sources" + (trimmed.isEmpty() ? "" : " pour « " + trimmed + " »") + "...");
         UiIcons.setLeftIcon(searchSectionLabel, trimmed.isEmpty() ? "fire" : "search", 15, UiStyles.COLOR_PURPLE);
+        showSearchSkeleton();
         searchExec.execute(() -> {
             if (mySeq != searchSeq.get()) return;
             List<Models.SearchResult> res = AnimeSearchEngine.searchAnimes(this, trimmed, activeSearchFilter);
@@ -933,22 +981,27 @@ public class MainActivity extends AppCompatActivity {
 
         LibraryRepository repo = LibraryRepository.get(this);
         boolean inWlNow = repo.isInWatchlist(sr.slug);
-        TextView btnWl = new TextView(this);
+        ImageView btnWl = new ImageView(this);
         styleStarButton(btnWl, inWlNow);
-        btnWl.setPadding(UiStyles.dp(this, 8), UiStyles.dp(this, 4), UiStyles.dp(this, 8), UiStyles.dp(this, 4));
-        btnWl.setBackground(UiStyles.roundedBg(this, Color.parseColor("#AA05070B"), UiStyles.COLOR_BORDER, 8));
-        FrameLayout.LayoutParams wlLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        btnWl.setPadding(UiStyles.dp(this, 7), UiStyles.dp(this, 7), UiStyles.dp(this, 7), UiStyles.dp(this, 7));
+        btnWl.setBackground(UiStyles.roundedBg(this, Color.parseColor("#B805070B"), UiStyles.COLOR_BORDER, 10));
+        FrameLayout.LayoutParams wlLp = new FrameLayout.LayoutParams(UiStyles.dp(this, 32), UiStyles.dp(this, 32), Gravity.TOP | Gravity.END);
         wlLp.setMargins(0, UiStyles.dp(this, 8), UiStyles.dp(this, 8), 0);
         btnWl.setOnClickListener(v -> {
             boolean nowIn = repo.toggleWatchlist(sr.slug, sr.title, sr.coverUrl, sr.synopsis, sr.directUrl);
             styleStarButton(btnWl, nowIn);
-            Toast.makeText(this, nowIn ? "⭐ Ajouté à ta Watchlist !" : "Retiré de la Watchlist", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, nowIn ? "Ajouté à ta Watchlist" : "Retiré de la Watchlist", Toast.LENGTH_SHORT).show();
             refreshLibraryUi();
         });
         if (sr.slug != null && !sr.slug.isEmpty()) {
             searchStarButtons.put(sr.slug, btnWl);
         }
         imgWrap.addView(btnWl, wlLp);
+
+        View scrim = new View(this);
+        scrim.setBackground(UiStyles.posterScrimBg());
+        imgWrap.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 64), Gravity.BOTTOM));
+
         card.addView(imgWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 205)));
 
         LinearLayout body = new LinearLayout(this);
@@ -991,16 +1044,45 @@ public class MainActivity extends AppCompatActivity {
         return card;
     }
 
-    private void styleStarButton(TextView btn, boolean inWatchlist) {
-        btn.setText(inWatchlist ? "⭐" : "☆");
-        btn.setTextSize(15f);
-        btn.setTextColor(inWatchlist ? Color.parseColor("#FACC15") : Color.WHITE);
+    private void showSearchSkeleton() {
+        if (searchResultsContainer == null) return;
+        searchResultsContainer.removeAllViews();
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.bottomMargin = UiStyles.dp(this, 14);
+            for (int c = 0; c < 2; c++) {
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 14));
+                View imgSkel = new View(this);
+                imgSkel.setBackgroundColor(UiStyles.COLOR_ELEVATED);
+                card.addView(imgSkel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 195)));
+                View txtSkel = new View(this);
+                txtSkel.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, 0, 6));
+                LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 100), UiStyles.dp(this, 14));
+                tLp.setMargins(UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 10), UiStyles.dp(this, 12));
+                card.addView(txtSkel, tLp);
+                UiStyles.startShimmer(card);
+                LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c == 0) cLp.setMarginEnd(UiStyles.dp(this, 7));
+                else cLp.setMarginStart(UiStyles.dp(this, 7));
+                row.addView(card, cLp);
+            }
+            searchResultsContainer.addView(row, rLp);
+        }
+    }
+
+    private void styleStarButton(ImageView btn, boolean inWatchlist) {
+        btn.setImageDrawable(UiIcons.get(this, inWatchlist ? "star_filled" : "star_outline", 18,
+                inWatchlist ? Color.parseColor("#FACC15") : Color.WHITE));
     }
 
     private void refreshSearchStars() {
         if (searchStarButtons.isEmpty()) return;
         LibraryRepository repo = LibraryRepository.get(this);
-        for (java.util.Map.Entry<String, TextView> en : searchStarButtons.entrySet()) {
+        for (java.util.Map.Entry<String, ImageView> en : searchStarButtons.entrySet()) {
             styleStarButton(en.getValue(), repo.isInWatchlist(en.getKey()));
         }
     }
@@ -1777,66 +1859,159 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
+    private View buildContinueHeroCard(LibraryRepository repo, Models.WatchProgress wp) {
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 12), UiStyles.dp(this, 12), UiStyles.dp(this, 12));
+        hero.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_PURPLE, 16));
+
+        FrameLayout imgWrap = new FrameLayout(this);
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, 0, 12));
+        imgWrap.addView(iv, new FrameLayout.LayoutParams(UiStyles.dp(this, 86), UiStyles.dp(this, 118)));
+        Models.AnimeItem ai = repo.getAnime(wp.animeSlug);
+        String imgUrl = (ai != null && ai.coverUrl != null && ai.coverUrl.startsWith("http")) ? ai.coverUrl : wp.thumbnail;
+        if (imgUrl != null && imgUrl.startsWith("http")) {
+            Glide.with(this).load(imgUrl).into(iv);
+        }
+        LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 86), UiStyles.dp(this, 118));
+        imgLp.setMarginEnd(UiStyles.dp(this, 14));
+        hero.addView(imgWrap, imgLp);
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+
+        TextView badge = UiStyles.makeBadge(this, "REPRENDRE", UiStyles.withAlpha(UiStyles.COLOR_PURPLE, 0x33), UiStyles.COLOR_PURPLE);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bLp.bottomMargin = UiStyles.dp(this, 6);
+        info.addView(badge, bLp);
+
+        TextView title = new TextView(this);
+        title.setText(wp.animeTitle != null ? wp.animeTitle : wp.animeSlug);
+        title.setTextColor(UiStyles.COLOR_TEXT);
+        title.setTextSize(16f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("S" + wp.seasonNum + " • Ép. " + String.format(Locale.US, "%02d", wp.episodeNum) + " • " + UiStyles.formatTimeMs(wp.positionMs));
+        sub.setTextColor(UiStyles.COLOR_MUTED);
+        sub.setTextSize(12.5f);
+        sub.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 8));
+        info.addView(sub);
+
+        ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        long estDur = wp.durationMs > 0 ? wp.durationMs : 1_440_000L;
+        int pct = (int) Math.min(96, Math.max(4, (wp.positionMs * 100L) / estDur));
+        pb.setProgress(pct);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 5));
+        pbLp.bottomMargin = UiStyles.dp(this, 10);
+        info.addView(pb, pbLp);
+
+        TextView btnPlay = new TextView(this);
+        btnPlay.setText("Reprendre la lecture");
+        UiIcons.setLeftIcon(btnPlay, "play", 13, UiStyles.COLOR_ON_YELLOW);
+        btnPlay.setTextColor(UiStyles.COLOR_ON_YELLOW);
+        btnPlay.setTextSize(12.5f);
+        btnPlay.setTypeface(Typeface.DEFAULT_BOLD);
+        btnPlay.setGravity(Gravity.CENTER_VERTICAL);
+        btnPlay.setPadding(UiStyles.dp(this, 14), UiStyles.dp(this, 7), UiStyles.dp(this, 14), UiStyles.dp(this, 7));
+        btnPlay.setBackground(UiStyles.gradientButtonBg(this, UiStyles.COLOR_PURPLE, UiStyles.COLOR_PINK, 10));
+        info.addView(btnPlay, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        hero.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hero.setOnClickListener(v -> {
+            List<Models.EpisodeItem> variants = repo.getReadyVariants(wp.animeSlug, wp.seasonNum, wp.episodeNum);
+            if (variants.isEmpty()) {
+                Intent det = new Intent(this, AnimeDetailActivity.class);
+                det.putExtra("anime_slug", wp.animeSlug);
+                startActivity(det);
+                return;
+            }
+            Models.EpisodeItem chosen = variants.get(0);
+            for (Models.EpisodeItem cand : variants) {
+                if (cand.language.equalsIgnoreCase(wp.language)) {
+                    chosen = cand;
+                    break;
+                }
+            }
+            Intent play = new Intent(this, PlayerActivity.class);
+            play.putExtra("episode_id", chosen.id);
+            startActivity(play);
+        });
+        return hero;
+    }
+
     private View buildAnimePosterCard(Models.AnimeItem anime) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 14));
 
+        FrameLayout imgWrap = new FrameLayout(this);
         ImageView iv = new ImageView(this);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setBackgroundColor(UiStyles.COLOR_ELEVATED);
-        card.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 210)));
+        imgWrap.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 205)));
         if (anime.coverUrl != null && anime.coverUrl.startsWith("http")) {
             Glide.with(this).load(anime.coverUrl).into(iv);
         }
 
+        View scrim = new View(this);
+        scrim.setBackground(UiStyles.posterScrimBg());
+        imgWrap.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 76), Gravity.BOTTOM));
+
+        LinearLayout overlayBadges = new LinearLayout(this);
+        overlayBadges.setOrientation(LinearLayout.HORIZONTAL);
+        overlayBadges.setPadding(UiStyles.dp(this, 8), 0, UiStyles.dp(this, 8), UiStyles.dp(this, 8));
+        overlayBadges.addView(UiStyles.makeBadge(this, anime.readyEpisodesCount + " ép.", Color.parseColor("#CC0D1320"), UiStyles.COLOR_TEXT));
+        if (anime.hasVostfr) {
+            TextView bVo = UiStyles.makeBadge(this, "VOSTFR", Color.parseColor("#CC0D1320"), UiStyles.COLOR_PURPLE);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginStart(UiStyles.dp(this, 4));
+            overlayBadges.addView(bVo, lp);
+        }
+        if (anime.hasVf) {
+            TextView bVf = UiStyles.makeBadge(this, "VF", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginStart(UiStyles.dp(this, 4));
+            overlayBadges.addView(bVf, lp);
+        }
+        imgWrap.addView(overlayBadges, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        card.addView(imgWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiStyles.dp(this, 205)));
+
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = UiStyles.dp(this, 11);
+        int p = UiStyles.dp(this, 10);
         body.setPadding(p, p, p, p);
 
         TextView title = new TextView(this);
         title.setText(anime.title);
         title.setTextColor(UiStyles.COLOR_TEXT);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextSize(14f);
+        title.setTextSize(13.5f);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         body.addView(title);
 
-        LinearLayout badges = new LinearLayout(this);
-        badges.setOrientation(LinearLayout.HORIZONTAL);
-        badges.setPadding(0, UiStyles.dp(this, 7), 0, 0);
-
-        badges.addView(UiStyles.makeBadge(this, anime.readyEpisodesCount + " ép.", UiStyles.COLOR_ELEVATED, UiStyles.COLOR_TEXT));
-        if (anime.hasVostfr) {
-            TextView bVo = UiStyles.makeBadge(this, "VOSTFR", UiStyles.COLOR_ELEVATED, UiStyles.COLOR_PURPLE);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(UiStyles.dp(this, 5));
-            badges.addView(bVo, lp);
-        }
-        if (anime.hasVf) {
-            TextView bVf = UiStyles.makeBadge(this, "VF", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(UiStyles.dp(this, 5));
-            badges.addView(bVf, lp);
-        }
-        body.addView(badges);
-
         int unwatched = LibraryRepository.get(this).getUnwatchedReadyCount(anime.slug);
         TextView sz = new TextView(this);
         if (unwatched > 0) {
-            sz.setText("🔵 " + unwatched + " à voir • 📱 " + UiStyles.formatBytes(anime.totalBytes));
-            sz.setTextColor(Color.parseColor("#93C5FD"));
+            sz.setText(unwatched + " à voir • " + UiStyles.formatBytes(anime.totalBytes));
+            sz.setTextColor(UiStyles.COLOR_PURPLE);
         } else if (anime.readyEpisodesCount > 0) {
-            sz.setText("✓ Tout vu • 📱 " + UiStyles.formatBytes(anime.totalBytes));
+            sz.setText("Tout vu • " + UiStyles.formatBytes(anime.totalBytes));
             sz.setTextColor(Color.parseColor("#4ADE80"));
         } else {
-            sz.setText("📱 " + UiStyles.formatBytes(anime.totalBytes));
+            sz.setText(UiStyles.formatBytes(anime.totalBytes));
             sz.setTextColor(UiStyles.COLOR_MUTED);
         }
         sz.setTextSize(11.5f);
-        sz.setPadding(0, UiStyles.dp(this, 5), 0, 0);
+        sz.setPadding(0, UiStyles.dp(this, 4), 0, 0);
         body.addView(sz);
 
         card.addView(body);

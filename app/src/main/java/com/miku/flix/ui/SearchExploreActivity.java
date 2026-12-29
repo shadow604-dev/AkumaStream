@@ -39,6 +39,7 @@ public class SearchExploreActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UiStyles.applyTheme(com.miku.flix.data.LibraryRepository.get(this).getAppTheme());
+        UiStyles.applySystemBars(this);
         setContentView(buildView());
         triggerSearch("");
     }

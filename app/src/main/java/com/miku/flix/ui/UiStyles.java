@@ -116,6 +116,32 @@ public class UiStyles {
         return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
 
+    public static void applySystemBars(Activity activity) {
+        if (activity == null || activity.getWindow() == null) return;
+        try {
+            android.view.Window w = activity.getWindow();
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            w.setStatusBarColor(COLOR_BAR);
+            w.setNavigationBarColor(COLOR_BAR);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static GradientDrawable posterScrimBg() {
+        return new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.TRANSPARENT, Color.parseColor("#5505070B"), Color.parseColor("#EB05070B")}
+        );
+    }
+
+    public static void startShimmer(View v) {
+        android.animation.ObjectAnimator anim = android.animation.ObjectAnimator.ofFloat(v, "alpha", 0.35f, 0.85f);
+        anim.setDuration(750);
+        anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        anim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        anim.start();
+    }
+
     public static GradientDrawable roundedBg(Context ctx, int fillColor, int strokeColor, int radiusDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);

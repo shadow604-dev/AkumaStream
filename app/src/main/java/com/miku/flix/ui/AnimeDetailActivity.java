@@ -57,6 +57,7 @@ public class AnimeDetailActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         UiStyles.applyTheme(LibraryRepository.get(this).getAppTheme());
+        UiStyles.applySystemBars(this);
         String prefLang = LibraryRepository.get(this).getPreferredLanguage();
         if ("vf".equalsIgnoreCase(prefLang)) selectedLanguage = "vf";
         else selectedLanguage = "vostfr";
@@ -165,17 +166,21 @@ public class AnimeDetailActivity extends AppCompatActivity {
         heroInfo.addView(tvTitle);
 
         TextView tvMeta = new TextView(this);
-        tvMeta.setText(anime.readyEpisodesCount + " épisode(s) prêt(s) hors-ligne\n📱 " + UiStyles.formatBytes(anime.totalBytes));
+        tvMeta.setText(anime.readyEpisodesCount + " épisode(s) prêt(s) hors-ligne • " + UiStyles.formatBytes(anime.totalBytes));
+        UiIcons.setLeftIcon(tvMeta, "storage", 14, UiStyles.COLOR_MUTED);
         tvMeta.setTextColor(UiStyles.COLOR_MUTED);
         tvMeta.setTextSize(13f);
+        tvMeta.setGravity(Gravity.CENTER_VERTICAL);
         tvMeta.setPadding(0, UiStyles.dp(this, 8), 0, UiStyles.dp(this, 10));
         heroInfo.addView(tvMeta);
 
         TextView btnMoreDl = new TextView(this);
-        btnMoreDl.setText("➕ Télécharger saison / langue");
+        btnMoreDl.setText("Télécharger saison / langue");
+        UiIcons.setLeftIcon(btnMoreDl, "download", 14, UiStyles.COLOR_PURPLE);
         btnMoreDl.setTextColor(UiStyles.COLOR_TEXT);
         btnMoreDl.setTextSize(12.5f);
         btnMoreDl.setTypeface(Typeface.DEFAULT_BOLD);
+        btnMoreDl.setGravity(Gravity.CENTER_VERTICAL);
         btnMoreDl.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 9), UiStyles.dp(this, 12), UiStyles.dp(this, 9));
         btnMoreDl.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_PURPLE, 10));
         btnMoreDl.setOnClickListener(v -> triggerAddMoreEpisodes(anime));
@@ -183,19 +188,22 @@ public class AnimeDetailActivity extends AppCompatActivity {
 
         final boolean[] inWl = new boolean[]{repo.isInWatchlist(anime.slug)};
         TextView btnWl = new TextView(this);
-        btnWl.setText(inWl[0] ? "⭐ Dans ma Watchlist" : "☆ Ajouter à la Watchlist");
-        btnWl.setTextColor(inWl[0] ? Color.parseColor("#60A5FA") : UiStyles.COLOR_TEXT);
+        btnWl.setText(inWl[0] ? "Dans ma Watchlist" : "Ajouter à la Watchlist");
+        UiIcons.setLeftIcon(btnWl, inWl[0] ? "star_filled" : "star_outline", 15, inWl[0] ? Color.parseColor("#FACC15") : UiStyles.COLOR_MUTED);
+        btnWl.setTextColor(inWl[0] ? Color.parseColor("#FACC15") : UiStyles.COLOR_TEXT);
         btnWl.setTextSize(12.5f);
         btnWl.setTypeface(Typeface.DEFAULT_BOLD);
+        btnWl.setGravity(Gravity.CENTER_VERTICAL);
         btnWl.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 8), UiStyles.dp(this, 12), UiStyles.dp(this, 8));
         btnWl.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 10));
         LinearLayout.LayoutParams wlLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         wlLp.topMargin = UiStyles.dp(this, 8);
         btnWl.setOnClickListener(v -> {
             inWl[0] = repo.toggleWatchlist(anime.slug, anime.title, anime.coverUrl, anime.synopsis, anime.sourceUrl);
-            btnWl.setText(inWl[0] ? "⭐ Dans ma Watchlist" : "☆ Ajouter à la Watchlist");
-            btnWl.setTextColor(inWl[0] ? Color.parseColor("#60A5FA") : UiStyles.COLOR_TEXT);
-            Toast.makeText(this, inWl[0] ? "⭐ Ajouté à ta Watchlist !" : "Retiré de la Watchlist", Toast.LENGTH_SHORT).show();
+            btnWl.setText(inWl[0] ? "Dans ma Watchlist" : "Ajouter à la Watchlist");
+            UiIcons.setLeftIcon(btnWl, inWl[0] ? "star_filled" : "star_outline", 15, inWl[0] ? Color.parseColor("#FACC15") : UiStyles.COLOR_MUTED);
+            btnWl.setTextColor(inWl[0] ? Color.parseColor("#FACC15") : UiStyles.COLOR_TEXT);
+            Toast.makeText(this, inWl[0] ? "Ajouté à ta Watchlist" : "Retiré de la Watchlist", Toast.LENGTH_SHORT).show();
         });
         heroInfo.addView(btnWl, wlLp);
 
@@ -209,13 +217,14 @@ public class AnimeDetailActivity extends AppCompatActivity {
             TextView btnPlay = new TextView(this);
             String label;
             if (latestWp != null && latestWp.seasonNum == resumeTarget.seasonNum && latestWp.episodeNum == resumeTarget.episodeNum && latestWp.positionMs > 3000) {
-                label = "▶  Reprendre S" + resumeTarget.seasonNum + " • Ép. " + String.format(Locale.US, "%02d", resumeTarget.episodeNum)
+                label = "Reprendre S" + resumeTarget.seasonNum + " • Ép. " + String.format(Locale.US, "%02d", resumeTarget.episodeNum)
                         + " (" + UiStyles.formatTimeMs(latestWp.positionMs) + ") • " + resumeTarget.language.toUpperCase(Locale.ROOT);
             } else {
-                label = "▶  Lecture S" + resumeTarget.seasonNum + " • Ép. " + String.format(Locale.US, "%02d", resumeTarget.episodeNum)
+                label = "Lecture S" + resumeTarget.seasonNum + " • Ép. " + String.format(Locale.US, "%02d", resumeTarget.episodeNum)
                         + " (" + resumeTarget.language.toUpperCase(Locale.ROOT) + ")";
             }
             btnPlay.setText(label);
+            UiIcons.setLeftIcon(btnPlay, "play", 16, UiStyles.COLOR_ON_YELLOW);
             btnPlay.setTextColor(UiStyles.COLOR_ON_YELLOW);
             btnPlay.setTextSize(14.5f);
             btnPlay.setTypeface(Typeface.DEFAULT_BOLD);
@@ -350,25 +359,29 @@ public class AnimeDetailActivity extends AppCompatActivity {
         boolean watched = repo.isEpisodeWatched(targetEp.animeSlug, targetEp.seasonNum, targetEp.episodeNum);
 
         TextView epTitle = new TextView(this);
-        epTitle.setText((isReady ? "▶ " : "") + "Épisode " + String.format(Locale.US, "%02d", epNum) + (watched ? "  ✓ Vu" : ""));
+        epTitle.setText("Épisode " + String.format(Locale.US, "%02d", epNum) + (watched ? "  • Vu" : ""));
+        if (isReady) {
+            UiIcons.setLeftIcon(epTitle, "play", 13, watched ? Color.parseColor("#4ADE80") : UiStyles.COLOR_PURPLE);
+        }
         epTitle.setTextColor(watched ? Color.parseColor("#4ADE80") : UiStyles.COLOR_TEXT);
         epTitle.setTextSize(15f);
         epTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        epTitle.setGravity(Gravity.CENTER_VERTICAL);
         left.addView(epTitle);
 
         TextView epSub = new TextView(this);
         if (isReady) {
             String dualTag = (hasVoReady && hasVfReady) ? "VOSTFR + VF dispo" : targetEp.language.toUpperCase(Locale.ROOT);
-            epSub.setText("✅ Hors-ligne • " + dualTag + " • " + UiStyles.formatBytes(targetEp.sizeBytes));
+            epSub.setText("Hors-ligne • " + dualTag + " • " + UiStyles.formatBytes(targetEp.sizeBytes));
             epSub.setTextColor(UiStyles.COLOR_MUTED);
         } else if ("DOWNLOADING".equals(targetEp.status)) {
-            epSub.setText("⬇️ Téléchargement en cours : " + targetEp.progressPct + "% (" + targetEp.language.toUpperCase(Locale.ROOT) + ")");
+            epSub.setText("Téléchargement : " + targetEp.progressPct + "% (" + targetEp.language.toUpperCase(Locale.ROOT) + ")");
             epSub.setTextColor(Color.parseColor("#38BDF8"));
         } else if ("QUEUED".equals(targetEp.status)) {
-            epSub.setText("⏳ En file d'attente (" + targetEp.language.toUpperCase(Locale.ROOT) + ")");
+            epSub.setText("En file d'attente (" + targetEp.language.toUpperCase(Locale.ROOT) + ")");
             epSub.setTextColor(UiStyles.COLOR_MUTED);
         } else {
-            epSub.setText("❌ Échec : " + (targetEp.errorMsg != null ? targetEp.errorMsg : "Erreur réseau"));
+            epSub.setText("Échec : " + (targetEp.errorMsg != null ? targetEp.errorMsg : "Erreur réseau"));
             epSub.setTextColor(Color.parseColor("#F87171"));
         }
         epSub.setTextSize(12.5f);
@@ -385,14 +398,16 @@ public class AnimeDetailActivity extends AppCompatActivity {
                         EpisodeDownloadService.enqueueEpisodes(this, Collections.singletonList(targetEp))));
                 row.addView(unblock);
             } else {
-                TextView retry = UiStyles.makeBadge(this, "🔄 Réessayer", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
+                TextView retry = UiStyles.makeBadge(this, "Réessayer", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
+                UiIcons.setLeftIcon(retry, "refresh", 12, UiStyles.COLOR_ON_YELLOW);
                 retry.setOnClickListener(v -> EpisodeDownloadService.enqueueEpisodes(this, Collections.singletonList(targetEp)));
                 row.addView(retry);
             }
         }
 
         if (!isReady) {
-            TextView streamBtn = UiStyles.makeBadge(this, "▶ Stream", Color.parseColor("#1D4ED8"), Color.WHITE);
+            TextView streamBtn = UiStyles.makeBadge(this, "Stream", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
+            UiIcons.setLeftIcon(streamBtn, "play", 11, UiStyles.COLOR_ON_YELLOW);
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sLp.setMarginStart(UiStyles.dp(this, 6));
             streamBtn.setOnClickListener(v -> {
@@ -446,7 +461,9 @@ public class AnimeDetailActivity extends AppCompatActivity {
             row.addView(watchToggle, wLp);
         }
 
-        TextView delBtn = UiStyles.makeBadge(this, "🗑️", UiStyles.COLOR_ELEVATED, UiStyles.COLOR_MUTED);
+        ImageView delBtn = UiIcons.makeIconView(this, "trash", 16, UiStyles.COLOR_MUTED);
+        delBtn.setPadding(UiStyles.dp(this, 8), UiStyles.dp(this, 6), UiStyles.dp(this, 8), UiStyles.dp(this, 6));
+        delBtn.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 8));
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         dLp.setMarginStart(UiStyles.dp(this, 8));
         delBtn.setOnClickListener(v -> {
