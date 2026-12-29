@@ -181,9 +181,18 @@ public class MainActivity extends AppCompatActivity {
         handleSharedIntent(getIntent());
         ApkAutoUpdater.checkForUpdate(this, false);
         preloadInBackground();
-        if (!LibraryRepository.get(this).isOnboardingDone()) {
-            OnboardingDialog.show(this, this::refreshSettingsStats);
-        }
+        DiscordAuthDialog.ensureLoggedIn(this, () -> {
+            com.miku.flix.data.ProgressSyncManager.syncInBackground(this, () -> runOnUiThread(() -> {
+                refreshLibraryUi();
+                refreshSearchStars();
+                refreshSettingsStats();
+            }));
+            refreshLibraryUi();
+            refreshSettingsStats();
+            if (!LibraryRepository.get(this).isOnboardingDone()) {
+                OnboardingDialog.show(this, this::refreshSettingsStats);
+            }
+        });
     }
 
     private void preloadInBackground() {
@@ -1319,6 +1328,43 @@ public class MainActivity extends AppCompatActivity {
         cardServer.addView(btnSaveServer, srvBtnLp);
 
         content.addView(cardServer);
+
+        LinearLayout cardAccount = makeSettingsCard();
+        TextView hAcc = new TextView(this);
+        hAcc.setText("🎮 Compte Discord");
+        hAcc.setTextColor(UiStyles.COLOR_TEXT);
+        hAcc.setTextSize(15f);
+        hAcc.setTypeface(Typeface.DEFAULT_BOLD);
+        hAcc.setPadding(0, 0, 0, UiStyles.dp(this, 6));
+        cardAccount.addView(hAcc);
+
+        TextView tvAccName = new TextView(this);
+        String uname = repo.getAuthUsername();
+        tvAccName.setText(repo.isLoggedIn() ? ("Connecté en tant que : " + (uname.isEmpty() ? "Discord" : uname)) : "Non connecté");
+        tvAccName.setTextColor(UiStyles.COLOR_MUTED);
+        tvAccName.setTextSize(13f);
+        tvAccName.setPadding(0, 0, 0, UiStyles.dp(this, 10));
+        cardAccount.addView(tvAccName);
+
+        TextView btnLogout = new TextView(this);
+        btnLogout.setText("🚪 Se déconnecter");
+        btnLogout.setTextColor(Color.parseColor("#FCA5A5"));
+        btnLogout.setGravity(Gravity.CENTER);
+        btnLogout.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
+        btnLogout.setBackground(UiStyles.roundedBg(this, Color.parseColor("#3B1219"), Color.parseColor("#7F1D1D"), 10));
+        btnLogout.setOnClickListener(v -> {
+            repo.clearAuth();
+            tvAccName.setText("Non connecté");
+            DiscordAuthDialog.showLoginRequired(this, () -> {
+                String n = repo.getAuthUsername();
+                tvAccName.setText("Connecté en tant que : " + (n.isEmpty() ? "Discord" : n));
+                refreshLibraryUi();
+                refreshSearchStars();
+                refreshSettingsStats();
+            });
+        });
+        cardAccount.addView(btnLogout);
+        content.addView(cardAccount);
         return scroll;
     }
 

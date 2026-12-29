@@ -33,7 +33,8 @@ public class ProgressSyncManager {
             try {
                 LibraryRepository repo = LibraryRepository.get(appCtx);
                 String base = repo.getServerUrl();
-                if (base.isEmpty()) return;
+                String token = repo.getAuthToken();
+                if (base.isEmpty() || token.isEmpty()) return;
 
                 List<Models.WatchProgress> dirty = repo.getDirtyProgressItems();
                 if (!dirty.isEmpty()) {
@@ -57,6 +58,7 @@ public class ProgressSyncManager {
 
                     Request req = new Request.Builder()
                             .url(base + "/api/mikuflix/progress")
+                            .header("Authorization", "Bearer " + token)
                             .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA))
                             .build();
                     try (Response resp = CLIENT.newCall(req).execute()) {
@@ -71,12 +73,51 @@ public class ProgressSyncManager {
 
                 Request getReq = new Request.Builder()
                         .url(base + "/api/mikuflix/progress")
+                        .header("Authorization", "Bearer " + token)
                         .get()
                         .build();
                 try (Response resp = CLIENT.newCall(getReq).execute()) {
                     if (resp.isSuccessful() && resp.body() != null) {
                         JSONObject resJson = new JSONObject(resp.body().string());
                         applyServerItems(repo, resJson.optJSONArray("items"));
+                    }
+                }
+
+                // Synchroniser aussi la Watchlist du compte Discord
+                List<Models.AnimeItem> localWl = repo.getWatchlist();
+                JSONArray wlArr = new JSONArray();
+                for (Models.AnimeItem wa : localWl) {
+                    JSONObject o = new JSONObject();
+                    o.put("slug", wa.slug);
+                    o.put("title", wa.title);
+                    o.put("cover_url", wa.coverUrl != null ? wa.coverUrl : "");
+                    o.put("synopsis", wa.synopsis != null ? wa.synopsis : "");
+                    o.put("source_url", wa.sourceUrl != null ? wa.sourceUrl : "");
+                    o.put("added_at", wa.addedAt);
+                    wlArr.put(o);
+                }
+                JSONObject wlBody = new JSONObject();
+                wlBody.put("items", wlArr);
+                Request wlReq = new Request.Builder()
+                        .url(base + "/api/mikuflix/watchlist")
+                        .header("Authorization", "Bearer " + token)
+                        .post(RequestBody.create(wlBody.toString(), JSON_MEDIA))
+                        .build();
+                try (Response wResp = CLIENT.newCall(wlReq).execute()) {
+                    if (wResp.isSuccessful() && wResp.body() != null) {
+                        JSONObject wJson = new JSONObject(wResp.body().string());
+                        JSONArray srvWl = wJson.optJSONArray("items");
+                        if (srvWl != null) {
+                            for (int i = 0; i < srvWl.length(); i++) {
+                                JSONObject wo = srvWl.optJSONObject(i);
+                                if (wo == null) continue;
+                                String sl = wo.optString("slug", "");
+                                String tl = wo.optString("title", sl);
+                                if (!sl.isEmpty() && !repo.isInWatchlist(sl)) {
+                                    repo.addToWatchlist(sl, tl, wo.optString("cover_url", ""), wo.optString("synopsis", ""), wo.optString("source_url", ""));
+                                }
+                            }
+                        }
                     }
                 }
             } catch (Exception ignored) {

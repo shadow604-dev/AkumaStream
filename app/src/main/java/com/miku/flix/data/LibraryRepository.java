@@ -106,6 +106,45 @@ public class LibraryRepository extends SQLiteOpenHelper {
         prefs().edit().putString("server_url", url == null ? DEFAULT_SERVER_URL : url.trim().replaceAll("/+$", "")).apply();
     }
 
+    public String getAuthToken() {
+        return prefs().getString("auth_token", "");
+    }
+
+    public String getAuthUserId() {
+        return prefs().getString("auth_user_id", "");
+    }
+
+    public String getAuthUsername() {
+        return prefs().getString("auth_username", "");
+    }
+
+    public String getAuthAvatarUrl() {
+        return prefs().getString("auth_avatar_url", "");
+    }
+
+    public boolean isLoggedIn() {
+        String t = getAuthToken();
+        return t != null && !t.isEmpty();
+    }
+
+    public void setAuthUser(String token, String userId, String username, String avatarUrl) {
+        prefs().edit()
+                .putString("auth_token", token != null ? token : "")
+                .putString("auth_user_id", userId != null ? userId : "")
+                .putString("auth_username", username != null ? username : "")
+                .putString("auth_avatar_url", avatarUrl != null ? avatarUrl : "")
+                .apply();
+    }
+
+    public void clearAuth() {
+        prefs().edit()
+                .remove("auth_token")
+                .remove("auth_user_id")
+                .remove("auth_username")
+                .remove("auth_avatar_url")
+                .apply();
+    }
+
     public int getPreferredQualityHeight() {
         return prefs().getInt("preferred_height", 1080);
     }
