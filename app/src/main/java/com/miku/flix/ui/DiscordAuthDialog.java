@@ -82,7 +82,8 @@ public class DiscordAuthDialog {
         box.addView(tvStatus);
 
         TextView btnLogin = new TextView(activity);
-        btnLogin.setText("🎮 Se connecter avec Discord");
+        btnLogin.setText("Se connecter avec Discord");
+        UiIcons.setLeftIcon(btnLogin, "discord", 20, Color.WHITE);
         btnLogin.setTextColor(Color.WHITE);
         btnLogin.setTextSize(15f);
         btnLogin.setTypeface(Typeface.DEFAULT_BOLD);

@@ -112,6 +112,10 @@ public class UiStyles {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, ctx.getResources().getDisplayMetrics());
     }
 
+    public static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+    }
+
     public static GradientDrawable roundedBg(Context ctx, int fillColor, int strokeColor, int radiusDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);

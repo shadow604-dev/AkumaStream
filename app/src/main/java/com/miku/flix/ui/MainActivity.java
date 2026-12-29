@@ -73,10 +73,8 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout navTabSearch;
     private LinearLayout navTabDownloads;
     private LinearLayout navTabSettings;
-    private TextView navIconLibrary, navLabelLibrary;
-    private TextView navIconSearch, navLabelSearch;
-    private TextView navIconDownloads, navLabelDownloads;
-    private TextView navIconSettings, navLabelSettings;
+    private ImageView navIconLibrary, navIconSearch, navIconDownloads, navIconSettings;
+    private TextView navLabelLibrary, navLabelSearch, navLabelDownloads, navLabelSettings;
     private View navIndicatorLibrary, navIndicatorSearch, navIndicatorDownloads, navIndicatorSettings;
 
     // Vues Onglet Téléchargements
@@ -310,10 +308,12 @@ public class MainActivity extends AppCompatActivity {
         topBar.setBackgroundColor(UiStyles.COLOR_BAR);
 
         TextView logo = new TextView(this);
-        logo.setText("🎬 AkumaStream");
+        logo.setText("AkumaStream");
+        UiIcons.setLeftIcon(logo, "brand", 26, UiStyles.COLOR_PURPLE);
         logo.setTextColor(UiStyles.COLOR_PURPLE);
         logo.setTextSize(20f);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
+        logo.setGravity(Gravity.CENTER_VERTICAL);
         topBar.addView(logo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         topProfilePill = new LinearLayout(this);
@@ -369,25 +369,25 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.setGravity(Gravity.CENTER);
         bottomNav.setPadding(UiStyles.dp(this, 8), UiStyles.dp(this, 6), UiStyles.dp(this, 8), UiStyles.dp(this, 8));
 
-        navIconLibrary = new TextView(this);
+        navIconLibrary = new ImageView(this);
         navLabelLibrary = new TextView(this);
         navIndicatorLibrary = new View(this);
-        navTabLibrary = createBottomTabItem("📚", "Bibliothèque", navIconLibrary, navLabelLibrary, navIndicatorLibrary, () -> switchTab(TAB_LIBRARY));
+        navTabLibrary = createBottomTabItem("library", "Bibliothèque", navIconLibrary, navLabelLibrary, navIndicatorLibrary, () -> switchTab(TAB_LIBRARY));
 
-        navIconSearch = new TextView(this);
+        navIconSearch = new ImageView(this);
         navLabelSearch = new TextView(this);
         navIndicatorSearch = new View(this);
-        navTabSearch = createBottomTabItem("🔍", "Recherche", navIconSearch, navLabelSearch, navIndicatorSearch, () -> switchTab(TAB_SEARCH));
+        navTabSearch = createBottomTabItem("search", "Recherche", navIconSearch, navLabelSearch, navIndicatorSearch, () -> switchTab(TAB_SEARCH));
 
-        navIconDownloads = new TextView(this);
+        navIconDownloads = new ImageView(this);
         navLabelDownloads = new TextView(this);
         navIndicatorDownloads = new View(this);
-        navTabDownloads = createBottomTabItem("⬇️", "Téléchargement", navIconDownloads, navLabelDownloads, navIndicatorDownloads, () -> switchTab(TAB_DOWNLOADS));
+        navTabDownloads = createBottomTabItem("download", "Téléchargement", navIconDownloads, navLabelDownloads, navIndicatorDownloads, () -> switchTab(TAB_DOWNLOADS));
 
-        navIconSettings = new TextView(this);
+        navIconSettings = new ImageView(this);
         navLabelSettings = new TextView(this);
         navIndicatorSettings = new View(this);
-        navTabSettings = createBottomTabItem("⚙️", "Paramètres", navIconSettings, navLabelSettings, navIndicatorSettings, () -> switchTab(TAB_SETTINGS));
+        navTabSettings = createBottomTabItem("settings", "Paramètres", navIconSettings, navLabelSettings, navIndicatorSettings, () -> switchTab(TAB_SETTINGS));
 
         bottomNav.addView(navTabLibrary, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         bottomNav.addView(navTabSearch, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -398,7 +398,7 @@ public class MainActivity extends AppCompatActivity {
         return root;
     }
 
-    private LinearLayout createBottomTabItem(String icon, String label, TextView iconView, TextView labelView, View indicator, Runnable onClick) {
+    private LinearLayout createBottomTabItem(String iconName, String label, ImageView iconView, TextView labelView, View indicator, Runnable onClick) {
         LinearLayout tab = new LinearLayout(this);
         tab.setOrientation(LinearLayout.VERTICAL);
         tab.setGravity(Gravity.CENTER);
@@ -409,17 +409,16 @@ public class MainActivity extends AppCompatActivity {
         indicator.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_PINK, 0, 3));
         tab.addView(indicator, indLp);
 
-        iconView.setText(icon);
-        iconView.setTextSize(18f);
-        iconView.setGravity(Gravity.CENTER);
-        tab.addView(iconView);
+        iconView.setImageDrawable(UiIcons.get(this, iconName, 20, UiStyles.COLOR_MUTED));
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 22), UiStyles.dp(this, 22));
+        tab.addView(iconView, icLp);
 
         labelView.setText(label);
         labelView.setTextSize(10.5f);
         labelView.setSingleLine(true);
         labelView.setEllipsize(TextUtils.TruncateAt.END);
         labelView.setGravity(Gravity.CENTER);
-        labelView.setPadding(0, UiStyles.dp(this, 2), 0, 0);
+        labelView.setPadding(0, UiStyles.dp(this, 3), 0, 0);
         tab.addView(labelView);
 
         tab.setOnClickListener(v -> onClick.run());
@@ -433,10 +432,10 @@ public class MainActivity extends AppCompatActivity {
         pageDownloads.setVisibility(tabIndex == TAB_DOWNLOADS ? View.VISIBLE : View.GONE);
         pageSettings.setVisibility(tabIndex == TAB_SETTINGS ? View.VISIBLE : View.GONE);
 
-        styleBottomTab(tabIndex == TAB_LIBRARY, navTabLibrary, navLabelLibrary, navIndicatorLibrary);
-        styleBottomTab(tabIndex == TAB_SEARCH, navTabSearch, navLabelSearch, navIndicatorSearch);
-        styleBottomTab(tabIndex == TAB_DOWNLOADS, navTabDownloads, navLabelDownloads, navIndicatorDownloads);
-        styleBottomTab(tabIndex == TAB_SETTINGS, navTabSettings, navLabelSettings, navIndicatorSettings);
+        styleBottomTab(tabIndex == TAB_LIBRARY, navTabLibrary, navIconLibrary, "library", navLabelLibrary, navIndicatorLibrary);
+        styleBottomTab(tabIndex == TAB_SEARCH, navTabSearch, navIconSearch, "search", navLabelSearch, navIndicatorSearch);
+        styleBottomTab(tabIndex == TAB_DOWNLOADS, navTabDownloads, navIconDownloads, "download", navLabelDownloads, navIndicatorDownloads);
+        styleBottomTab(tabIndex == TAB_SETTINGS, navTabSettings, navIconSettings, "settings", navLabelSettings, navIndicatorSettings);
 
         if (tabIndex == TAB_LIBRARY || tabIndex == TAB_DOWNLOADS) {
             refreshLibraryUi();
@@ -452,12 +451,14 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void styleBottomTab(boolean active, LinearLayout container, TextView label, View indicator) {
+    private void styleBottomTab(boolean active, LinearLayout container, ImageView iconView, String iconName, TextView label, View indicator) {
         indicator.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
-        label.setTextColor(active ? UiStyles.COLOR_PURPLE : UiStyles.COLOR_MUTED);
+        int col = active ? UiStyles.COLOR_PURPLE : UiStyles.COLOR_MUTED;
+        iconView.setImageDrawable(UiIcons.get(this, iconName, 20, col));
+        label.setTextColor(col);
         label.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         container.setBackground(active
-                ? UiStyles.roundedBg(this, Color.parseColor("#381D4ED8"), 0, 12)
+                ? UiStyles.roundedBg(this, UiStyles.withAlpha(UiStyles.COLOR_PURPLE, 0x2E), 0, 12)
                 : null);
     }
 
@@ -495,10 +496,12 @@ public class MainActivity extends AppCompatActivity {
         downloadsSection.setVisibility(View.GONE);
 
         TextView dlHeader = new TextView(this);
-        dlHeader.setText("⬇️ Téléchargements en cours");
+        dlHeader.setText("Téléchargements en cours");
+        UiIcons.setLeftIcon(dlHeader, "download", 18, UiStyles.COLOR_PURPLE);
         dlHeader.setTextColor(UiStyles.COLOR_TEXT);
         dlHeader.setTextSize(16f);
         dlHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        dlHeader.setGravity(Gravity.CENTER_VERTICAL);
         downloadsSection.addView(dlHeader);
 
         downloadsContainer = new LinearLayout(this);
@@ -513,10 +516,12 @@ public class MainActivity extends AppCompatActivity {
         continueSection.setVisibility(View.GONE);
 
         TextView contHeader = new TextView(this);
-        contHeader.setText("▶️ Continuer à regarder");
+        contHeader.setText("Continuer à regarder");
+        UiIcons.setLeftIcon(contHeader, "play", 18, UiStyles.COLOR_PURPLE);
         contHeader.setTextColor(UiStyles.COLOR_TEXT);
         contHeader.setTextSize(17f);
         contHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        contHeader.setGravity(Gravity.CENTER_VERTICAL);
         continueSection.addView(contHeader);
 
         HorizontalScrollView hsv = new HorizontalScrollView(this);
@@ -534,10 +539,12 @@ public class MainActivity extends AppCompatActivity {
         libHeadRow.setPadding(0, UiStyles.dp(this, 20), 0, UiStyles.dp(this, 12));
 
         TextView libTitle = new TextView(this);
-        libTitle.setText("🎌 Ma Bibliothèque");
+        libTitle.setText("Ma Bibliothèque");
+        UiIcons.setLeftIcon(libTitle, "library", 18, UiStyles.COLOR_PURPLE);
         libTitle.setTextColor(UiStyles.COLOR_TEXT);
         libTitle.setTextSize(17f);
         libTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        libTitle.setGravity(Gravity.CENTER_VERTICAL);
         libHeadRow.addView(libTitle);
 
         libraryCountBadge = UiStyles.makeBadge(this, "0", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
@@ -556,10 +563,12 @@ public class MainActivity extends AppCompatActivity {
         watchlistSection.setVisibility(View.GONE);
 
         TextView wlHeader = new TextView(this);
-        wlHeader.setText("⭐ Ma Watchlist");
+        wlHeader.setText("Ma Watchlist");
+        UiIcons.setLeftIcon(wlHeader, "star_filled", 18, Color.parseColor("#FACC15"));
         wlHeader.setTextColor(UiStyles.COLOR_TEXT);
         wlHeader.setTextSize(17f);
         wlHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        wlHeader.setGravity(Gravity.CENTER_VERTICAL);
         watchlistSection.addView(wlHeader);
 
         HorizontalScrollView wlHsv = new HorizontalScrollView(this);
@@ -577,10 +586,12 @@ public class MainActivity extends AppCompatActivity {
         watchedSection.setVisibility(View.GONE);
 
         TextView wdHeader = new TextView(this);
-        wdHeader.setText("✓ Déjà vus");
+        wdHeader.setText("Déjà vus");
+        UiIcons.setLeftIcon(wdHeader, "check", 18, Color.parseColor("#10B981"));
         wdHeader.setTextColor(UiStyles.COLOR_TEXT);
         wdHeader.setTextSize(17f);
         wdHeader.setTypeface(Typeface.DEFAULT_BOLD);
+        wdHeader.setGravity(Gravity.CENTER_VERTICAL);
         watchedSection.addView(wdHeader);
 
         HorizontalScrollView wdHsv = new HorizontalScrollView(this);
@@ -693,15 +704,17 @@ public class MainActivity extends AppCompatActivity {
             empty.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 14));
 
             TextView tvEmpty = new TextView(this);
-            tvEmpty.setText("Aucun animé téléchargé pour l'instant.\nVa dans l'onglet « 🔍 Recherche » en bas pour chercher un animé et le télécharger automatiquement !");
+            tvEmpty.setText("Aucun animé téléchargé pour l'instant.\nVa dans l'onglet « Recherche » en bas pour chercher un animé et le télécharger automatiquement !");
             tvEmpty.setTextColor(UiStyles.COLOR_MUTED);
             tvEmpty.setGravity(Gravity.CENTER);
             tvEmpty.setTextSize(14f);
             empty.addView(tvEmpty);
 
             TextView cta = new TextView(this);
-            cta.setText("🔍 Aller à la Recherche d'animés");
+            cta.setText("Aller à la Recherche d'animés");
+            UiIcons.setLeftIcon(cta, "search", 16, UiStyles.COLOR_ON_YELLOW);
             cta.setTextColor(UiStyles.COLOR_ON_YELLOW);
+            cta.setGravity(Gravity.CENTER_VERTICAL);
             cta.setTypeface(Typeface.DEFAULT_BOLD);
             cta.setPadding(UiStyles.dp(this, 18), UiStyles.dp(this, 11), UiStyles.dp(this, 18), UiStyles.dp(this, 11));
             cta.setBackground(UiStyles.gradientButtonBg(this, UiStyles.COLOR_PURPLE, UiStyles.COLOR_PINK, 10));
@@ -781,9 +794,11 @@ public class MainActivity extends AppCompatActivity {
         renderSearchFilterChips();
 
         searchSectionLabel = new TextView(this);
-        searchSectionLabel.setText("🔥 Animés populaires (FRAnime • Anime-Sama • VoirAnime)");
+        searchSectionLabel.setText("Animés populaires (FRAnime • Anime-Sama • VoirAnime)");
+        UiIcons.setLeftIcon(searchSectionLabel, "fire", 15, UiStyles.COLOR_PURPLE);
         searchSectionLabel.setTextColor(UiStyles.COLOR_MUTED);
         searchSectionLabel.setTextSize(13f);
+        searchSectionLabel.setGravity(Gravity.CENTER_VERTICAL);
         searchSectionLabel.setPadding(0, UiStyles.dp(this, 10), 0, UiStyles.dp(this, 4));
         headerBox.addView(searchSectionLabel);
 
@@ -846,8 +861,9 @@ public class MainActivity extends AppCompatActivity {
         final int mySeq = searchSeq.incrementAndGet();
         lastSearchQuery = trimmed;
         searchSectionLabel.setText(trimmed.isEmpty() && "ALL".equals(activeSearchFilter)
-                ? "🔥 Animés populaires — appuie sur une affiche pour télécharger"
-                : "🔎 Recherche multi-sources" + (trimmed.isEmpty() ? "" : " pour « " + trimmed + " »") + "...");
+                ? "Animés populaires — appuie sur une affiche pour télécharger"
+                : "Recherche multi-sources" + (trimmed.isEmpty() ? "" : " pour « " + trimmed + " »") + "...");
+        UiIcons.setLeftIcon(searchSectionLabel, trimmed.isEmpty() ? "fire" : "search", 15, UiStyles.COLOR_PURPLE);
         searchExec.execute(() -> {
             if (mySeq != searchSeq.get()) return;
             List<Models.SearchResult> res = AnimeSearchEngine.searchAnimes(this, trimmed, activeSearchFilter);
@@ -860,8 +876,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void renderSearchResults(String q, List<Models.SearchResult> items) {
         searchSectionLabel.setText(q.isEmpty()
-                ? "🔥 Animés populaires (" + items.size() + ")"
-                : "✅ " + items.size() + " résultat(s) pour « " + q + " »");
+                ? "Animés populaires (" + items.size() + ")"
+                : items.size() + " résultat(s) pour « " + q + " »");
+        UiIcons.setLeftIcon(searchSectionLabel, q.isEmpty() ? "fire" : "check", 15, q.isEmpty() ? UiStyles.COLOR_PURPLE : Color.parseColor("#10B981"));
         searchResultsContainer.removeAllViews();
         searchStarButtons.clear();
 
@@ -1013,10 +1030,12 @@ public class MainActivity extends AppCompatActivity {
         headRow.setPadding(0, 0, 0, UiStyles.dp(this, 14));
 
         TextView title = new TextView(this);
-        title.setText("⬇️ Téléchargements");
+        title.setText("Téléchargements");
+        UiIcons.setLeftIcon(title, "download", 20, UiStyles.COLOR_PURPLE);
         title.setTextColor(UiStyles.COLOR_TEXT);
         title.setTextSize(20f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER_VERTICAL);
         headRow.addView(title);
 
         downloadsTabCountBadge = UiStyles.makeBadge(this, "0", UiStyles.COLOR_PURPLE, UiStyles.COLOR_ON_YELLOW);
@@ -1027,8 +1046,10 @@ public class MainActivity extends AppCompatActivity {
         headRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         btnCancelAllDownloads = new TextView(this);
-        btnCancelAllDownloads.setText("🗑️ Tout annuler");
+        btnCancelAllDownloads.setText("Tout annuler");
+        UiIcons.setLeftIcon(btnCancelAllDownloads, "trash", 14, Color.parseColor("#FCA5A5"));
         btnCancelAllDownloads.setTextColor(Color.parseColor("#FCA5A5"));
+        btnCancelAllDownloads.setGravity(Gravity.CENTER_VERTICAL);
         btnCancelAllDownloads.setTextSize(12f);
         btnCancelAllDownloads.setTypeface(Typeface.DEFAULT_BOLD);
         btnCancelAllDownloads.setPadding(UiStyles.dp(this, 11), UiStyles.dp(this, 7), UiStyles.dp(this, 11), UiStyles.dp(this, 7));
@@ -1055,10 +1076,7 @@ public class MainActivity extends AppCompatActivity {
         downloadsTabEmpty.setPadding(UiStyles.dp(this, 24), UiStyles.dp(this, 48), UiStyles.dp(this, 24), UiStyles.dp(this, 48));
         downloadsTabEmpty.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_CARD, UiStyles.COLOR_BORDER, 16));
 
-        TextView emptyIcon = new TextView(this);
-        emptyIcon.setText("✨");
-        emptyIcon.setTextSize(36f);
-        emptyIcon.setGravity(Gravity.CENTER);
+        ImageView emptyIcon = UiIcons.makeIconView(this, "download", 42, UiStyles.COLOR_PURPLE);
         downloadsTabEmpty.addView(emptyIcon);
 
         TextView emptyTitle = new TextView(this);
@@ -1079,8 +1097,10 @@ public class MainActivity extends AppCompatActivity {
         downloadsTabEmpty.addView(emptySub);
 
         TextView goSearch = new TextView(this);
-        goSearch.setText("🔍 Rechercher un animé");
-        goSearch.setTextColor(Color.WHITE);
+        goSearch.setText("Rechercher un animé");
+        UiIcons.setLeftIcon(goSearch, "search", 16, UiStyles.COLOR_ON_YELLOW);
+        goSearch.setTextColor(UiStyles.COLOR_ON_YELLOW);
+        goSearch.setGravity(Gravity.CENTER_VERTICAL);
         goSearch.setTextSize(13.5f);
         goSearch.setTypeface(Typeface.DEFAULT_BOLD);
         goSearch.setPadding(UiStyles.dp(this, 18), UiStyles.dp(this, 11), UiStyles.dp(this, 18), UiStyles.dp(this, 11));
@@ -1105,17 +1125,21 @@ public class MainActivity extends AppCompatActivity {
         scroll.addView(content);
 
         TextView title = new TextView(this);
-        title.setText("⚙️ Paramètres AkumaStream");
+        title.setText("Paramètres AkumaStream");
+        UiIcons.setLeftIcon(title, "settings", 20, UiStyles.COLOR_PURPLE);
         title.setTextColor(UiStyles.COLOR_TEXT);
         title.setTextSize(20f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER_VERTICAL);
         title.setPadding(0, 0, 0, UiStyles.dp(this, 14));
         content.addView(title);
 
         // Carte 1 : Qualité vidéo (tout en haut)
         LinearLayout cardQuality = makeSettingsCard();
         TextView qHead = new TextView(this);
-        qHead.setText("🎞️ Qualité de téléchargement par défaut");
+        qHead.setText("Qualité de téléchargement par défaut");
+        UiIcons.setLeftIcon(qHead, "quality", 17, UiStyles.COLOR_PURPLE);
+        qHead.setGravity(Gravity.CENTER_VERTICAL);
         qHead.setTextColor(UiStyles.COLOR_TEXT);
         qHead.setTextSize(15f);
         qHead.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1146,7 +1170,9 @@ public class MainActivity extends AppCompatActivity {
         // Carte 2 : Thèmes visuels
         LinearLayout cardThemes = makeSettingsCard();
         TextView thHead = new TextView(this);
-        thHead.setText("🎨 Thème de l'application");
+        thHead.setText("Thème de l'application");
+        UiIcons.setLeftIcon(thHead, "palette", 17, UiStyles.COLOR_PURPLE);
+        thHead.setGravity(Gravity.CENTER_VERTICAL);
         thHead.setTextColor(UiStyles.COLOR_TEXT);
         thHead.setTextSize(15f);
         thHead.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1221,7 +1247,9 @@ public class MainActivity extends AppCompatActivity {
         // Carte 3 : Stockage local téléphone
         LinearLayout cardStorage = makeSettingsCard();
         TextView stHead = new TextView(this);
-        stHead.setText("📱 Stockage hors-ligne sur le téléphone");
+        stHead.setText("Stockage hors-ligne sur le téléphone");
+        UiIcons.setLeftIcon(stHead, "storage", 17, UiStyles.COLOR_PURPLE);
+        stHead.setGravity(Gravity.CENTER_VERTICAL);
         stHead.setTextColor(UiStyles.COLOR_TEXT);
         stHead.setTextSize(15f);
         stHead.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1237,15 +1265,18 @@ public class MainActivity extends AppCompatActivity {
         // Bouton Assistant de configuration
         LinearLayout cardWizard = makeSettingsCard();
         TextView wHead = new TextView(this);
-        wHead.setText("🎛️ Préférences de première connexion");
+        wHead.setText("Préférences de première connexion");
+        UiIcons.setLeftIcon(wHead, "sliders", 17, UiStyles.COLOR_PURPLE);
+        wHead.setGravity(Gravity.CENTER_VERTICAL);
         wHead.setTextColor(UiStyles.COLOR_TEXT);
         wHead.setTextSize(15f);
         wHead.setTypeface(Typeface.DEFAULT_BOLD);
         cardWizard.addView(wHead);
 
         TextView btnWizard = new TextView(this);
-        btnWizard.setText("⚙️ Relancer l'assistant de configuration");
-        btnWizard.setTextColor(Color.WHITE);
+        btnWizard.setText("Relancer l'assistant de configuration");
+        UiIcons.setLeftIcon(btnWizard, "refresh", 16, UiStyles.COLOR_ON_YELLOW);
+        btnWizard.setTextColor(UiStyles.COLOR_ON_YELLOW);
         btnWizard.setTypeface(Typeface.DEFAULT_BOLD);
         btnWizard.setGravity(Gravity.CENTER);
         btnWizard.setPadding(UiStyles.dp(this, 14), UiStyles.dp(this, 10), UiStyles.dp(this, 14), UiStyles.dp(this, 10));
@@ -1276,8 +1307,9 @@ public class MainActivity extends AppCompatActivity {
         bkRow.setOrientation(LinearLayout.HORIZONTAL);
 
         TextView btnExport = new TextView(this);
-        btnExport.setText("📤 Exporter (.json)");
-        btnExport.setTextColor(Color.WHITE);
+        btnExport.setText("Exporter (.json)");
+        UiIcons.setLeftIcon(btnExport, "download", 15, UiStyles.COLOR_ON_YELLOW);
+        btnExport.setTextColor(UiStyles.COLOR_ON_YELLOW);
         btnExport.setTextSize(13f);
         btnExport.setTypeface(Typeface.DEFAULT_BOLD);
         btnExport.setGravity(Gravity.CENTER);
@@ -1289,7 +1321,8 @@ public class MainActivity extends AppCompatActivity {
         bkRow.addView(btnExport, exLp);
 
         TextView btnImport = new TextView(this);
-        btnImport.setText("📥 Importer (.json)");
+        btnImport.setText("Importer (.json)");
+        UiIcons.setLeftIcon(btnImport, "import", 15, UiStyles.COLOR_TEXT);
         btnImport.setTextColor(UiStyles.COLOR_TEXT);
         btnImport.setTextSize(13f);
         btnImport.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1319,7 +1352,8 @@ public class MainActivity extends AppCompatActivity {
         cardCf.addView(cfDesc);
 
         TextView btnCfAs = new TextView(this);
-        btnCfAs.setText("🌐 Rafraîchir session Anime-Sama");
+        btnCfAs.setText("Rafraîchir session Anime-Sama");
+        UiIcons.setLeftIcon(btnCfAs, "globe", 16, UiStyles.COLOR_PURPLE);
         btnCfAs.setTextColor(UiStyles.COLOR_TEXT);
         btnCfAs.setGravity(Gravity.CENTER);
         btnCfAs.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
@@ -1329,7 +1363,8 @@ public class MainActivity extends AppCompatActivity {
         cardCf.addView(btnCfAs);
 
         TextView btnCfFr = new TextView(this);
-        btnCfFr.setText("🌐 Rafraîchir session FRAnime");
+        btnCfFr.setText("Rafraîchir session FRAnime");
+        UiIcons.setLeftIcon(btnCfFr, "globe", 16, UiStyles.COLOR_PURPLE);
         btnCfFr.setTextColor(UiStyles.COLOR_TEXT);
         btnCfFr.setGravity(Gravity.CENTER);
         btnCfFr.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
@@ -1344,7 +1379,9 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout cardAccount = makeSettingsCard();
         TextView hAcc = new TextView(this);
-        hAcc.setText("🎮 Compte Discord");
+        hAcc.setText("Compte Discord");
+        UiIcons.setLeftIcon(hAcc, "discord", 17, Color.parseColor("#818CF8"));
+        hAcc.setGravity(Gravity.CENTER_VERTICAL);
         hAcc.setTextColor(UiStyles.COLOR_TEXT);
         hAcc.setTextSize(15f);
         hAcc.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1360,7 +1397,8 @@ public class MainActivity extends AppCompatActivity {
         cardAccount.addView(tvAccName);
 
         TextView btnLogout = new TextView(this);
-        btnLogout.setText("🚪 Se déconnecter");
+        btnLogout.setText("Se déconnecter");
+        UiIcons.setLeftIcon(btnLogout, "logout", 16, Color.parseColor("#FCA5A5"));
         btnLogout.setTextColor(Color.parseColor("#FCA5A5"));
         btnLogout.setGravity(Gravity.CENTER);
         btnLogout.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));

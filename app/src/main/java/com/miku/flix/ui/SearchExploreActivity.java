@@ -65,7 +65,9 @@ public class SearchExploreActivity extends AppCompatActivity {
         topBar.addView(back);
 
         TextView head = new TextView(this);
-        head.setText("  🔍 Rechercher & Télécharger");
+        head.setText("Rechercher & Télécharger");
+        UiIcons.setLeftIcon(head, "search", 18, UiStyles.COLOR_TEXT);
+        head.setPadding(UiStyles.dp(this, 10), 0, 0, 0);
         head.setTextColor(UiStyles.COLOR_TEXT);
         head.setTextSize(17f);
         head.setTypeface(Typeface.DEFAULT_BOLD);
