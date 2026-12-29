@@ -114,7 +114,6 @@ public class MainActivity extends AppCompatActivity {
     private Runnable pendingSearch;
 
     // Vues Onglet Paramètres
-    private TextView tvSettingsVersion;
     private TextView tvSettingsStorage;
     private RadioGroup rgSettingsQuality;
 
@@ -165,8 +164,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiStyles.applyTheme(LibraryRepository.get(this).getAppTheme());
         requestNotifPermissionIfNeeded();
         setContentView(buildMainShell());
+        int restoreTab = getIntent().getIntExtra("restore_tab", -1);
+        if (restoreTab >= 0) {
+            getIntent().removeExtra("restore_tab");
+            switchTab(restoreTab);
+        }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -1107,50 +1112,7 @@ public class MainActivity extends AppCompatActivity {
         title.setPadding(0, 0, 0, UiStyles.dp(this, 14));
         content.addView(title);
 
-        // Carte 1 : Mise à jour & Version
-        LinearLayout cardUpdate = makeSettingsCard();
-        tvSettingsVersion = new TextView(this);
-        tvSettingsVersion.setTextColor(UiStyles.COLOR_TEXT);
-        tvSettingsVersion.setTextSize(15f);
-        tvSettingsVersion.setTypeface(Typeface.DEFAULT_BOLD);
-        cardUpdate.addView(tvSettingsVersion);
-
-        TextView subUpd = new TextView(this);
-        subUpd.setText("L'application vérifie automatiquement les nouvelles versions au démarrage.");
-        subUpd.setTextColor(UiStyles.COLOR_MUTED);
-        subUpd.setTextSize(12.5f);
-        subUpd.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 12));
-        cardUpdate.addView(subUpd);
-
-        TextView btnCheckUpdate = new TextView(this);
-        btnCheckUpdate.setText("🔄 Vérifier les mises à jour maintenant");
-        btnCheckUpdate.setTextColor(UiStyles.COLOR_ON_YELLOW);
-        btnCheckUpdate.setTypeface(Typeface.DEFAULT_BOLD);
-        btnCheckUpdate.setTextSize(13.5f);
-        btnCheckUpdate.setGravity(Gravity.CENTER);
-        btnCheckUpdate.setPadding(UiStyles.dp(this, 14), UiStyles.dp(this, 11), UiStyles.dp(this, 14), UiStyles.dp(this, 11));
-        btnCheckUpdate.setBackground(UiStyles.gradientButtonBg(this, UiStyles.COLOR_PURPLE, UiStyles.COLOR_PINK, 10));
-        btnCheckUpdate.setOnClickListener(v -> ApkAutoUpdater.checkForUpdate(this, true));
-        cardUpdate.addView(btnCheckUpdate);
-        content.addView(cardUpdate);
-
-        // Carte 2 : Stockage local téléphone
-        LinearLayout cardStorage = makeSettingsCard();
-        TextView stHead = new TextView(this);
-        stHead.setText("📱 Stockage hors-ligne sur le téléphone");
-        stHead.setTextColor(UiStyles.COLOR_TEXT);
-        stHead.setTextSize(15f);
-        stHead.setTypeface(Typeface.DEFAULT_BOLD);
-        cardStorage.addView(stHead);
-
-        tvSettingsStorage = new TextView(this);
-        tvSettingsStorage.setTextColor(UiStyles.COLOR_PURPLE);
-        tvSettingsStorage.setTextSize(13.5f);
-        tvSettingsStorage.setPadding(0, UiStyles.dp(this, 6), 0, 0);
-        cardStorage.addView(tvSettingsStorage);
-        content.addView(cardStorage);
-
-        // Carte 3 : Qualité vidéo
+        // Carte 1 : Qualité vidéo (tout en haut)
         LinearLayout cardQuality = makeSettingsCard();
         TextView qHead = new TextView(this);
         qHead.setText("🎞️ Qualité de téléchargement par défaut");
@@ -1181,32 +1143,96 @@ public class MainActivity extends AppCompatActivity {
         cardQuality.addView(rgSettingsQuality);
         content.addView(cardQuality);
 
-        // Carte 4 : Skip Opening & Récap (AniSkip)
-        LinearLayout cardSkip = makeSettingsCard();
-        TextView skHead = new TextView(this);
-        skHead.setText("⏩ Opening, Ending & Récap (Hors-ligne)");
-        skHead.setTextColor(UiStyles.COLOR_TEXT);
-        skHead.setTextSize(15f);
-        skHead.setTypeface(Typeface.DEFAULT_BOLD);
-        cardSkip.addView(skHead);
+        // Carte 2 : Thèmes visuels
+        LinearLayout cardThemes = makeSettingsCard();
+        TextView thHead = new TextView(this);
+        thHead.setText("🎨 Thème de l'application");
+        thHead.setTextColor(UiStyles.COLOR_TEXT);
+        thHead.setTextSize(15f);
+        thHead.setTypeface(Typeface.DEFAULT_BOLD);
+        cardThemes.addView(thHead);
 
-        TextView skDesc = new TextView(this);
-        skDesc.setText("Détecte automatiquement les Openings, Endings et Récaps via AniSkip et les sauvegarde pour le mode hors-ligne.");
-        skDesc.setTextColor(UiStyles.COLOR_MUTED);
-        skDesc.setTextSize(12.5f);
-        skDesc.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 8));
-        cardSkip.addView(skDesc);
+        TextView thSub = new TextView(this);
+        thSub.setText("Choisis les couleurs de l'interface. Le changement s'applique immédiatement.");
+        thSub.setTextColor(UiStyles.COLOR_MUTED);
+        thSub.setTextSize(12.5f);
+        thSub.setPadding(0, UiStyles.dp(this, 4), 0, UiStyles.dp(this, 10));
+        cardThemes.addView(thSub);
 
-        android.widget.CheckBox cbAutoSkip = new android.widget.CheckBox(this);
-        cbAutoSkip.setText("Passer automatiquement l'Opening et le Récap");
-        cbAutoSkip.setTextColor(UiStyles.COLOR_TEXT);
-        cbAutoSkip.setChecked(repo.isAutoSkipIntro());
-        cbAutoSkip.setOnCheckedChangeListener((btn, checked) -> {
-            repo.setAutoSkipIntro(checked);
-            Toast.makeText(this, checked ? "⏩ Auto-Skip activé" : "Bouton manuel Passer affiché", Toast.LENGTH_SHORT).show();
-        });
-        cardSkip.addView(cbAutoSkip);
-        content.addView(cardSkip);
+        String activeTheme = repo.getAppTheme();
+        String[][] themes = new String[][] {
+            {"noir_or", "🖤💛 Noir & Or", "#060608", "#FACC15"},
+            {"blue", "💙 Bleu Nuit", "#05070B", "#1D4ED8"},
+            {"cyber_violet", "💜 Cyber Violet", "#07050E", "#8B5CF6"},
+            {"emerald", "💚 Émeraude", "#040A08", "#10B981"},
+            {"crimson", "❤️ Crimson", "#0A0506", "#EF4444"}
+        };
+
+        for (String[] t : themes) {
+            final String themeId = t[0];
+            String themeLabel = t[1];
+            int bgHex = Color.parseColor(t[2]);
+            int accentHex = Color.parseColor(t[3]);
+            boolean selected = themeId.equals(activeTheme);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
+            row.setBackground(UiStyles.roundedBg(this,
+                    selected ? UiStyles.COLOR_ELEVATED : UiStyles.COLOR_BG,
+                    selected ? accentHex : UiStyles.COLOR_BORDER,
+                    10));
+
+            View swatchBg = new View(this);
+            swatchBg.setBackground(UiStyles.roundedBg(this, bgHex, accentHex, 8));
+            LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 24), UiStyles.dp(this, 24));
+            swLp.rightMargin = UiStyles.dp(this, 10);
+            row.addView(swatchBg, swLp);
+
+            View swatchDot = new View(this);
+            swatchDot.setBackground(UiStyles.roundedBg(this, accentHex, accentHex, 10));
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(UiStyles.dp(this, 12), UiStyles.dp(this, 12));
+            dotLp.rightMargin = UiStyles.dp(this, 10);
+            row.addView(swatchDot, dotLp);
+
+            TextView tvName = new TextView(this);
+            tvName.setText(themeLabel + (selected ? "  ✓" : ""));
+            tvName.setTextColor(selected ? accentHex : UiStyles.COLOR_TEXT);
+            tvName.setTextSize(13.5f);
+            tvName.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            row.addView(tvName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            row.setOnClickListener(v -> {
+                if (!themeId.equals(repo.getAppTheme())) {
+                    repo.setAppTheme(themeId);
+                    UiStyles.applyTheme(themeId);
+                    getIntent().putExtra("restore_tab", TAB_SETTINGS);
+                    recreate();
+                }
+            });
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.bottomMargin = UiStyles.dp(this, 8);
+            cardThemes.addView(row, rowLp);
+        }
+        content.addView(cardThemes);
+
+        // Carte 3 : Stockage local téléphone
+        LinearLayout cardStorage = makeSettingsCard();
+        TextView stHead = new TextView(this);
+        stHead.setText("📱 Stockage hors-ligne sur le téléphone");
+        stHead.setTextColor(UiStyles.COLOR_TEXT);
+        stHead.setTextSize(15f);
+        stHead.setTypeface(Typeface.DEFAULT_BOLD);
+        cardStorage.addView(stHead);
+
+        tvSettingsStorage = new TextView(this);
+        tvSettingsStorage.setTextColor(UiStyles.COLOR_PURPLE);
+        tvSettingsStorage.setTextSize(13.5f);
+        tvSettingsStorage.setPadding(0, UiStyles.dp(this, 6), 0, 0);
+        cardStorage.addView(tvSettingsStorage);
+        content.addView(cardStorage);
 
         // Bouton Assistant de configuration
         LinearLayout cardWizard = makeSettingsCard();
@@ -1316,44 +1342,6 @@ public class MainActivity extends AppCompatActivity {
 
         content.addView(cardCf);
 
-        LinearLayout cardServer = makeSettingsCard();
-        TextView hServer = new TextView(this);
-        hServer.setText("🌐 Serveur Bridge (Proxy / Téléchargement)");
-        hServer.setTextColor(UiStyles.COLOR_TEXT);
-        hServer.setTextSize(15f);
-        hServer.setTypeface(Typeface.DEFAULT_BOLD);
-        hServer.setPadding(0, 0, 0, UiStyles.dp(this, 8));
-        cardServer.addView(hServer);
-
-        final EditText etServerUrl = new EditText(this);
-        etServerUrl.setText(repo.getServerUrl());
-        etServerUrl.setHint("http://ip-ou-domaine:5000");
-        etServerUrl.setTextColor(UiStyles.COLOR_TEXT);
-        etServerUrl.setHintTextColor(UiStyles.COLOR_MUTED);
-        etServerUrl.setSingleLine(true);
-        etServerUrl.setTextSize(13f);
-        etServerUrl.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
-        etServerUrl.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
-        cardServer.addView(etServerUrl);
-
-        TextView btnSaveServer = new TextView(this);
-        btnSaveServer.setText("💾 Enregistrer l'URL serveur");
-        btnSaveServer.setTextColor(UiStyles.COLOR_TEXT);
-        btnSaveServer.setGravity(Gravity.CENTER);
-        btnSaveServer.setPadding(UiStyles.dp(this, 12), UiStyles.dp(this, 10), UiStyles.dp(this, 12), UiStyles.dp(this, 10));
-        btnSaveServer.setBackground(UiStyles.roundedBg(this, UiStyles.COLOR_ELEVATED, UiStyles.COLOR_BORDER, 10));
-        btnSaveServer.setOnClickListener(v -> {
-            String u = etServerUrl.getText().toString().trim();
-            repo.setServerUrl(u);
-            etServerUrl.setText(repo.getServerUrl());
-            Toast.makeText(this, "✅ Serveur enregistré : " + repo.getServerUrl(), Toast.LENGTH_SHORT).show();
-        });
-        LinearLayout.LayoutParams srvBtnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        srvBtnLp.topMargin = UiStyles.dp(this, 8);
-        cardServer.addView(btnSaveServer, srvBtnLp);
-
-        content.addView(cardServer);
-
         LinearLayout cardAccount = makeSettingsCard();
         TextView hAcc = new TextView(this);
         hAcc.setText("🎮 Compte Discord");
@@ -1431,10 +1419,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshSettingsStats() {
-        if (tvSettingsVersion == null || tvSettingsStorage == null) return;
+        if (tvSettingsStorage == null) return;
         LibraryRepository repo = LibraryRepository.get(this);
-        String verInfo = "v" + ApkAutoUpdater.getInstalledVersionName(this) + " (Build #" + ApkAutoUpdater.getInstalledVersionCode(this) + ")";
-        tvSettingsVersion.setText("📦 Application AkumaStream " + verInfo);
 
         long totalBytes = 0;
         int totalReadyEps = 0;

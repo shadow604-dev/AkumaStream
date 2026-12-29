@@ -56,6 +56,7 @@ public class AnimeDetailActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UiStyles.applyTheme(LibraryRepository.get(this).getAppTheme());
         String prefLang = LibraryRepository.get(this).getPreferredLanguage();
         if ("vf".equalsIgnoreCase(prefLang)) selectedLanguage = "vf";
         else selectedLanguage = "vostfr";

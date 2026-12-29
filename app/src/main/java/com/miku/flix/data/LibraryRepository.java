@@ -185,6 +185,14 @@ public class LibraryRepository extends SQLiteOpenHelper {
         prefs().edit().putBoolean("auto_skip_intro", enabled).apply();
     }
 
+    public String getAppTheme() {
+        return prefs().getString("app_theme", "blue");
+    }
+
+    public void setAppTheme(String theme) {
+        prefs().edit().putString("app_theme", theme != null ? theme : "blue").apply();
+    }
+
     public boolean isDefaultZoomFullscreen() {
         return prefs().getBoolean("default_zoom_fullscreen", true);
     }

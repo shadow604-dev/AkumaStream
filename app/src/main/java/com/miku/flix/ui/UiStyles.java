@@ -23,18 +23,90 @@ import java.util.Locale;
 
 public class UiStyles {
 
-    // Thème Bleu foncé & Noir
-    public static final int COLOR_BG = Color.parseColor("#05070B");
-    public static final int COLOR_BAR = Color.parseColor("#090D16");
-    public static final int COLOR_CARD = Color.parseColor("#0D1320");
-    public static final int COLOR_ELEVATED = Color.parseColor("#141D30");
-    public static final int COLOR_BORDER = Color.parseColor("#1E2B45");
-    public static final int COLOR_PURPLE = Color.parseColor("#1D4ED8"); // Bleu foncé principal
-    public static final int COLOR_PINK = Color.parseColor("#2563EB");   // Bleu accent
-    public static final int COLOR_GOLD_DARK = Color.parseColor("#1E3A8A");
-    public static final int COLOR_ON_YELLOW = Color.parseColor("#FFFFFF");
-    public static final int COLOR_TEXT = Color.parseColor("#F8FAFC");
-    public static final int COLOR_MUTED = Color.parseColor("#94A3B8");
+    // Thème actif (modifiable dynamiquement)
+    public static int COLOR_BG = Color.parseColor("#05070B");
+    public static int COLOR_BAR = Color.parseColor("#090D16");
+    public static int COLOR_CARD = Color.parseColor("#0D1320");
+    public static int COLOR_ELEVATED = Color.parseColor("#141D30");
+    public static int COLOR_BORDER = Color.parseColor("#1E2B45");
+    public static int COLOR_PURPLE = Color.parseColor("#1D4ED8"); // Accent principal
+    public static int COLOR_PINK = Color.parseColor("#2563EB");   // Accent secondaire
+    public static int COLOR_GOLD_DARK = Color.parseColor("#1E3A8A");
+    public static int COLOR_ON_YELLOW = Color.parseColor("#FFFFFF");
+    public static int COLOR_TEXT = Color.parseColor("#F8FAFC");
+    public static int COLOR_MUTED = Color.parseColor("#94A3B8");
+
+    public static void applyTheme(String themeId) {
+        if (themeId == null) themeId = "blue";
+        switch (themeId) {
+            case "noir_or":
+                COLOR_BG = Color.parseColor("#060608");
+                COLOR_BAR = Color.parseColor("#0B0B0F");
+                COLOR_CARD = Color.parseColor("#121217");
+                COLOR_ELEVATED = Color.parseColor("#1B1B22");
+                COLOR_BORDER = Color.parseColor("#2E2818");
+                COLOR_PURPLE = Color.parseColor("#FACC15"); // Or vif
+                COLOR_PINK = Color.parseColor("#EAB308");   // Jaune ambré
+                COLOR_GOLD_DARK = Color.parseColor("#A16207");
+                COLOR_ON_YELLOW = Color.parseColor("#050505"); // Texte sombre lisible sur or
+                COLOR_TEXT = Color.parseColor("#FAF8F5");
+                COLOR_MUTED = Color.parseColor("#A1A1AA");
+                break;
+            case "cyber_violet":
+                COLOR_BG = Color.parseColor("#07050E");
+                COLOR_BAR = Color.parseColor("#0D091A");
+                COLOR_CARD = Color.parseColor("#130E24");
+                COLOR_ELEVATED = Color.parseColor("#1C1536");
+                COLOR_BORDER = Color.parseColor("#2E2252");
+                COLOR_PURPLE = Color.parseColor("#8B5CF6");
+                COLOR_PINK = Color.parseColor("#EC4899");
+                COLOR_GOLD_DARK = Color.parseColor("#6D28D9");
+                COLOR_ON_YELLOW = Color.parseColor("#FFFFFF");
+                COLOR_TEXT = Color.parseColor("#F8FAFC");
+                COLOR_MUTED = Color.parseColor("#A5B4FC");
+                break;
+            case "emerald":
+                COLOR_BG = Color.parseColor("#040A08");
+                COLOR_BAR = Color.parseColor("#08120E");
+                COLOR_CARD = Color.parseColor("#0D1B15");
+                COLOR_ELEVATED = Color.parseColor("#13281F");
+                COLOR_BORDER = Color.parseColor("#1C3D2F");
+                COLOR_PURPLE = Color.parseColor("#10B981");
+                COLOR_PINK = Color.parseColor("#059669");
+                COLOR_GOLD_DARK = Color.parseColor("#047857");
+                COLOR_ON_YELLOW = Color.parseColor("#04120B");
+                COLOR_TEXT = Color.parseColor("#F2FBF7");
+                COLOR_MUTED = Color.parseColor("#86EFAC");
+                break;
+            case "crimson":
+                COLOR_BG = Color.parseColor("#0A0506");
+                COLOR_BAR = Color.parseColor("#12090B");
+                COLOR_CARD = Color.parseColor("#1A0D10");
+                COLOR_ELEVATED = Color.parseColor("#261217");
+                COLOR_BORDER = Color.parseColor("#3F1D24");
+                COLOR_PURPLE = Color.parseColor("#EF4444");
+                COLOR_PINK = Color.parseColor("#DC2626");
+                COLOR_GOLD_DARK = Color.parseColor("#991B1B");
+                COLOR_ON_YELLOW = Color.parseColor("#FFFFFF");
+                COLOR_TEXT = Color.parseColor("#FEF2F2");
+                COLOR_MUTED = Color.parseColor("#FCA5A5");
+                break;
+            case "blue":
+            default:
+                COLOR_BG = Color.parseColor("#05070B");
+                COLOR_BAR = Color.parseColor("#090D16");
+                COLOR_CARD = Color.parseColor("#0D1320");
+                COLOR_ELEVATED = Color.parseColor("#141D30");
+                COLOR_BORDER = Color.parseColor("#1E2B45");
+                COLOR_PURPLE = Color.parseColor("#1D4ED8");
+                COLOR_PINK = Color.parseColor("#2563EB");
+                COLOR_GOLD_DARK = Color.parseColor("#1E3A8A");
+                COLOR_ON_YELLOW = Color.parseColor("#FFFFFF");
+                COLOR_TEXT = Color.parseColor("#F8FAFC");
+                COLOR_MUTED = Color.parseColor("#94A3B8");
+                break;
+        }
+    }
 
     public static int dp(Context ctx, int dp) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, ctx.getResources().getDisplayMetrics());
