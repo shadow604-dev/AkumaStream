@@ -309,9 +309,16 @@ public class MainActivity extends AppCompatActivity {
         topBar.setPadding(padH, padV, padH, padV);
         topBar.setBackgroundColor(UiStyles.COLOR_BAR);
 
+        ImageView appLogoImg = new ImageView(this);
+        appLogoImg.setImageResource(com.miku.flix.R.mipmap.ic_launcher_round);
+        appLogoImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        int logoSz = UiStyles.dp(this, 30);
+        LinearLayout.LayoutParams logoImgLp = new LinearLayout.LayoutParams(logoSz, logoSz);
+        logoImgLp.setMarginEnd(UiStyles.dp(this, 10));
+        topBar.addView(appLogoImg, logoImgLp);
+
         TextView logo = new TextView(this);
         logo.setText("AkumaStream");
-        UiIcons.setLeftIcon(logo, "brand", 26, UiStyles.COLOR_PURPLE);
         logo.setTextColor(UiStyles.COLOR_PURPLE);
         logo.setTextSize(20f);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
