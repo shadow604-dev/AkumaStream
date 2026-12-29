@@ -142,6 +142,24 @@ public class UiStyles {
         anim.start();
     }
 
+    public static final Typeface FONT_REGULAR = Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+    public static final Typeface FONT_BOLD = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+
+    public static void applyFont(View root) {
+        if (root == null) return;
+        if (root instanceof TextView) {
+            TextView tv = (TextView) root;
+            Typeface cur = tv.getTypeface();
+            boolean isBold = cur != null && cur.isBold();
+            tv.setTypeface(isBold ? FONT_BOLD : FONT_REGULAR);
+        } else if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                applyFont(vg.getChildAt(i));
+            }
+        }
+    }
+
     public static GradientDrawable roundedBg(Context ctx, int fillColor, int strokeColor, int radiusDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);

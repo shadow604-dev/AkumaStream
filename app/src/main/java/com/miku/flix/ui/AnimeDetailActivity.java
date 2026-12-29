@@ -326,6 +326,7 @@ public class AnimeDetailActivity extends AppCompatActivity {
         for (Map.Entry<Integer, List<Models.EpisodeItem>> entry : byEpNum.entrySet()) {
             rootContent.addView(buildEpisodeCard(repo, entry.getKey(), entry.getValue()));
         }
+        UiStyles.applyFont(rootContent);
     }
 
     private View buildEpisodeCard(LibraryRepository repo, int epNum, List<Models.EpisodeItem> variants) {

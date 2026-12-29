@@ -312,7 +312,7 @@ public class MainActivity extends AppCompatActivity {
         ImageView appLogoImg = new ImageView(this);
         appLogoImg.setImageResource(com.miku.flix.R.mipmap.ic_launcher_round);
         appLogoImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        int logoSz = UiStyles.dp(this, 30);
+        int logoSz = UiStyles.dp(this, 42);
         LinearLayout.LayoutParams logoImgLp = new LinearLayout.LayoutParams(logoSz, logoSz);
         logoImgLp.setMarginEnd(UiStyles.dp(this, 10));
         topBar.addView(appLogoImg, logoImgLp);
@@ -320,7 +320,7 @@ public class MainActivity extends AppCompatActivity {
         TextView logo = new TextView(this);
         logo.setText("AkumaStream");
         logo.setTextColor(UiStyles.COLOR_PURPLE);
-        logo.setTextSize(20f);
+        logo.setTextSize(21f);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
         logo.setGravity(Gravity.CENTER_VERTICAL);
         topBar.addView(logo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -408,6 +408,7 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.addView(navTabSettings, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         root.addView(bottomNav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        UiStyles.applyFont(root);
         return root;
     }
 
@@ -754,6 +755,7 @@ public class MainActivity extends AppCompatActivity {
             empty.addView(cta, ctaLp);
 
             libraryGridContainer.addView(empty);
+            UiStyles.applyFont(pageLibrary);
             return;
         }
 
@@ -781,6 +783,7 @@ public class MainActivity extends AppCompatActivity {
             }
             libraryGridContainer.addView(row, rowLp);
         }
+        UiStyles.applyFont(pageLibrary);
     }
 
     // ==================== ONGLET 2 : RECHERCHE ====================
@@ -970,6 +973,7 @@ public class MainActivity extends AppCompatActivity {
             }
             searchResultsContainer.addView(row, rLp);
         }
+        UiStyles.applyFont(searchResultsContainer);
     }
 
     private View buildSearchResultCard(Models.SearchResult sr) {
@@ -1079,6 +1083,7 @@ public class MainActivity extends AppCompatActivity {
             }
             searchResultsContainer.addView(row, rLp);
         }
+        UiStyles.applyFont(searchResultsContainer);
     }
 
     private void styleStarButton(ImageView btn, boolean inWatchlist) {
