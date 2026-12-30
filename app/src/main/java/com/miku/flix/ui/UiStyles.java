@@ -160,6 +160,136 @@ public class UiStyles {
         }
     }
 
+    public static void attachShineSweep(TextView tv, int baseColor) {
+        if (tv == null) return;
+        tv.post(() -> {
+            int w = tv.getWidth();
+            if (w <= 0) w = dp(tv.getContext(), 140);
+            final float width = w;
+            final android.graphics.LinearGradient shader = new android.graphics.LinearGradient(
+                    -width * 0.4f, 0f, 0f, tv.getHeight() * 0.35f,
+                    new int[]{baseColor, baseColor, Color.WHITE, baseColor, baseColor},
+                    new float[]{0f, 0.32f, 0.5f, 0.68f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP
+            );
+            final android.graphics.Matrix matrix = new android.graphics.Matrix();
+            tv.getPaint().setShader(shader);
+
+            android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(2600);
+            anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            anim.addUpdateListener(a -> {
+                float p = (float) a.getAnimatedValue();
+                float dx = (p < 0.48f)
+                        ? (-width * 0.3f + (p / 0.48f) * (width * 1.9f))
+                        : (width * 1.8f);
+                matrix.setTranslate(dx, 0f);
+                shader.setLocalMatrix(matrix);
+                tv.invalidate();
+            });
+            anim.start();
+        });
+    }
+
+    public static void showCrunchyrollSplash(Activity activity, FrameLayout outerRoot) {
+        if (activity == null || outerRoot == null) return;
+        FrameLayout splash = new FrameLayout(activity);
+        splash.setBackgroundColor(COLOR_BG);
+        splash.setClickable(true);
+        splash.setFocusable(true);
+
+        LinearLayout center = new LinearLayout(activity);
+        center.setOrientation(LinearLayout.VERTICAL);
+        center.setGravity(Gravity.CENTER);
+
+        FrameLayout logoBox = new FrameLayout(activity);
+        int boxSz = dp(activity, 130);
+
+        View ring = new View(activity);
+        GradientDrawable ringGd = new GradientDrawable();
+        ringGd.setShape(GradientDrawable.OVAL);
+        ringGd.setColor(Color.TRANSPARENT);
+        ringGd.setStroke(dp(activity, 3), COLOR_PURPLE);
+        ring.setBackground(ringGd);
+        ring.setScaleX(0.55f);
+        ring.setScaleY(0.55f);
+        ring.setAlpha(0.95f);
+        logoBox.addView(ring, new FrameLayout.LayoutParams(dp(activity, 108), dp(activity, 108), Gravity.CENTER));
+
+        ImageView logoImg = new ImageView(activity);
+        logoImg.setImageResource(com.miku.flix.R.mipmap.ic_launcher_round);
+        logoImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        logoImg.setScaleX(0.35f);
+        logoImg.setScaleY(0.35f);
+        logoImg.setAlpha(0f);
+        logoBox.addView(logoImg, new FrameLayout.LayoutParams(dp(activity, 94), dp(activity, 94), Gravity.CENTER));
+
+        center.addView(logoBox, new LinearLayout.LayoutParams(boxSz, boxSz));
+
+        TextView title = new TextView(activity);
+        title.setText("AKUMASTREAM");
+        title.setTextColor(COLOR_TEXT);
+        title.setTextSize(24f);
+        title.setTypeface(FONT_BOLD);
+        title.setLetterSpacing(0.16f);
+        title.setGravity(Gravity.CENTER);
+        title.setAlpha(0f);
+        title.setTranslationY(dp(activity, 14));
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = dp(activity, 8);
+        center.addView(title, tLp);
+
+        View bar = new View(activity);
+        bar.setBackground(gradientButtonBg(activity, COLOR_PURPLE, COLOR_PINK, 3));
+        bar.setScaleX(0f);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(activity, 140), dp(activity, 3));
+        bLp.topMargin = dp(activity, 10);
+        center.addView(bar, bLp);
+
+        splash.addView(center, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        outerRoot.addView(splash, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        logoImg.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(480)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.7f))
+                .start();
+
+        ring.animate()
+                .scaleX(1.75f)
+                .scaleY(1.75f)
+                .alpha(0f)
+                .setDuration(750)
+                .setStartDelay(120)
+                .start();
+
+        title.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(400)
+                .setStartDelay(260)
+                .withEndAction(() -> attachShineSweep(title, COLOR_TEXT))
+                .start();
+
+        bar.animate()
+                .scaleX(1f)
+                .setDuration(420)
+                .setStartDelay(360)
+                .start();
+
+        splash.postDelayed(() -> splash.animate()
+                .alpha(0f)
+                .scaleX(1.04f)
+                .scaleY(1.04f)
+                .setDuration(300)
+                .withEndAction(() -> outerRoot.removeView(splash))
+                .start(), 1250);
+    }
+
     public static GradientDrawable roundedBg(Context ctx, int fillColor, int strokeColor, int radiusDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);

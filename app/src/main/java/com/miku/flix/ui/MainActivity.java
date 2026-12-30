@@ -62,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
 
     private int currentTab = TAB_LIBRARY;
 
+    private FrameLayout rootOuterFrame;
+
     // Pages des 4 onglets
     private View pageLibrary;
     private View pageSearch;
@@ -170,7 +172,8 @@ public class MainActivity extends AppCompatActivity {
         int restoreTab = getIntent().getIntExtra("restore_tab", -1);
         if (restoreTab >= 0) {
             getIntent().removeExtra("restore_tab");
-            switchTab(restoreTab);
+        } else if (savedInstanceState == null && rootOuterFrame != null) {
+            UiStyles.showCrunchyrollSplash(this, rootOuterFrame);
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -185,7 +188,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        switchTab(TAB_LIBRARY);
+        switchTab(restoreTab >= 0 ? restoreTab : TAB_LIBRARY);
         handleSharedIntent(getIntent());
         ApkAutoUpdater.checkForUpdate(this, false);
         preloadInBackground();
@@ -323,6 +326,7 @@ public class MainActivity extends AppCompatActivity {
         logo.setTextSize(21f);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
         logo.setGravity(Gravity.CENTER_VERTICAL);
+        UiStyles.attachShineSweep(logo, UiStyles.COLOR_PURPLE);
         topBar.addView(logo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         topProfilePill = new LinearLayout(this);
@@ -409,7 +413,9 @@ public class MainActivity extends AppCompatActivity {
 
         root.addView(bottomNav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         UiStyles.applyFont(root);
-        return root;
+        rootOuterFrame = new FrameLayout(this);
+        rootOuterFrame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return rootOuterFrame;
     }
 
     private LinearLayout createBottomTabItem(String iconName, String label, ImageView iconView, TextView labelView, View indicator, Runnable onClick) {
