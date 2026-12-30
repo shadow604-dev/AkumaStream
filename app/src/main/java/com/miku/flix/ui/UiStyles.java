@@ -178,12 +178,12 @@ public class UiStyles {
             tv.getPaint().setShader(shader);
 
             android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            anim.setDuration(2600);
+            anim.setDuration(4800);
             anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             anim.addUpdateListener(a -> {
                 float p = (float) a.getAnimatedValue();
-                float dx = (p < 0.48f)
-                        ? (-width * 0.3f + (p / 0.48f) * (width * 1.9f))
+                float dx = (p < 0.55f)
+                        ? (-width * 0.35f + (p / 0.55f) * (width * 1.95f))
                         : (width * 1.8f);
                 matrix.setTranslate(dx, 0f);
                 shader.setLocalMatrix(matrix);
