@@ -282,6 +282,9 @@ public class MainActivity extends AppCompatActivity {
         } else {
             registerReceiver(dlReceiver, filter);
         }
+        if (LibraryRepository.get(this).isAutoDeleteWatched()) {
+            LibraryRepository.get(this).purgeWatchedLocalFiles();
+        }
         refreshLibraryUi();
         refreshSearchStars();
         refreshSettingsStats();
@@ -1106,6 +1109,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void refreshWatchlistAndSearchStars() {
+        if (LibraryRepository.get(this).isAutoDeleteWatched()) {
+            LibraryRepository.get(this).purgeWatchedLocalFiles();
+        }
         refreshLibraryUi();
         refreshSearchStars();
     }
@@ -1358,8 +1364,25 @@ public class MainActivity extends AppCompatActivity {
         tvSettingsStorage = new TextView(this);
         tvSettingsStorage.setTextColor(UiStyles.COLOR_PURPLE);
         tvSettingsStorage.setTextSize(13.5f);
-        tvSettingsStorage.setPadding(0, UiStyles.dp(this, 6), 0, 0);
+        tvSettingsStorage.setPadding(0, UiStyles.dp(this, 6), 0, UiStyles.dp(this, 8));
         cardStorage.addView(tvSettingsStorage);
+
+        android.widget.CheckBox cbAutoDel = new android.widget.CheckBox(this);
+        cbAutoDel.setText("Supprimer automatiquement les épisodes déjà vus");
+        cbAutoDel.setTextColor(UiStyles.COLOR_TEXT);
+        cbAutoDel.setChecked(repo.isAutoDeleteWatched());
+        cbAutoDel.setOnCheckedChangeListener((btn, checked) -> {
+            repo.setAutoDeleteWatched(checked);
+            if (checked) {
+                int freed = repo.purgeWatchedLocalFiles();
+                refreshLibraryUi();
+                refreshSettingsStats();
+                Toast.makeText(this, freed > 0 ? (freed + " épisode(s) déjà vu(s) supprimé(s)") : "Suppression auto activée", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Suppression auto désactivée", Toast.LENGTH_SHORT).show();
+            }
+        });
+        cardStorage.addView(cbAutoDel);
         content.addView(cardStorage);
 
         // Bouton Assistant de configuration

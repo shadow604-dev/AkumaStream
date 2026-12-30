@@ -193,6 +193,14 @@ public class LibraryRepository extends SQLiteOpenHelper {
         prefs().edit().putString("app_theme", theme != null ? theme : "blue").apply();
     }
 
+    public boolean isAutoDeleteWatched() {
+        return prefs().getBoolean("auto_delete_watched", true);
+    }
+
+    public void setAutoDeleteWatched(boolean enabled) {
+        prefs().edit().putBoolean("auto_delete_watched", enabled).apply();
+    }
+
     public boolean isDefaultZoomFullscreen() {
         return prefs().getBoolean("default_zoom_fullscreen", true);
     }
@@ -583,6 +591,31 @@ public class LibraryRepository extends SQLiteOpenHelper {
         wp.positionMs = dur;
         wp.updatedAtSec = System.currentTimeMillis() / 1000.0;
         saveWatchProgress(wp, false);
+        if (isAutoDeleteWatched()) {
+            deleteEpisodeFileAndRecord(ep.id);
+        }
+    }
+
+    public synchronized int purgeWatchedLocalFiles() {
+        int removed = 0;
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT id, anime_slug, season_num, episode_num FROM episodes WHERE status = 'READY'", null);
+        java.util.List<String> toDelete = new java.util.ArrayList<>();
+        while (c.moveToNext()) {
+            String id = c.getString(0);
+            String slug = c.getString(1);
+            int sNum = c.getInt(2);
+            int eNum = c.getInt(3);
+            if (isEpisodeWatched(slug, sNum, eNum)) {
+                toDelete.add(id);
+            }
+        }
+        c.close();
+        for (String id : toDelete) {
+            deleteEpisodeFileAndRecord(id);
+            removed++;
+        }
+        return removed;
     }
 
     public synchronized int getUnwatchedReadyCount(String animeSlug) {

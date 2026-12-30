@@ -704,6 +704,12 @@ public class PlayerActivity extends AppCompatActivity {
         if (player != null && player.isPlaying()) {
             player.pause();
         }
+        if (currentEpisode != null) {
+            LibraryRepository repo = LibraryRepository.get(this);
+            if (repo.isAutoDeleteWatched() && repo.isEpisodeWatched(currentEpisode.animeSlug, currentEpisode.seasonNum, currentEpisode.episodeNum)) {
+                repo.deleteEpisodeFileAndRecord(currentEpisode.id);
+            }
+        }
     }
 
     @Override
